@@ -2,53 +2,126 @@
 // Motor de frete compartilhado (mesmas regras do checkout).
 // Prefixo _ faz a Vercel NAO tratar este arquivo como rota.
 //
-// MODELO (nov/2026): FRETE FIXO POR REGIAO.
-//   - Grande SP (Capital + Osasco + Guarulhos + ABC) = GRATIS.
-//   - Alto Tiete e Mogi das Cruzes = cobram (ficam na faixa de SP).
-//   - Resto de SP (interior + Alto Tiete/Mogi) = R$ 30 fixo.
-//   - Demais estados atendidos pela Rodonaves = R$ 50 fixo.
+// MODELO (nov/2026): FRETE FIXO POR ANEL DE DISTANCIA (Grande SP + arredores).
+//   - SP Capital = GRATIS.
+//   - Aneis de distancia a partir de SP (cidade a cidade, por faixa de CEP):
+//       ate ~40 km (Grande SP)      = R$ 30
+//       40 a 60 km                  = R$ 40
+//       60 a 90 km (borda do raio)  = R$ 49
+//   - Sudeste (fora SP) + Sul (MG, RJ, ES, PR, SC, RS) = R$ 50.
 //   - Item muito grande/pesado (peso taxado acima do teto) = cotar no WhatsApp.
-//   - Regiao fora da area atendida (ex.: Nordeste saindo de SP) = cotar no WhatsApp.
+//   - Qualquer outro CEP (Centro-Oeste, Norte, Nordeste, interior de SP distante
+//     fora dos aneis) = cotar no WhatsApp.
 //
-// Precisa ficar IGUAL ao api/shipping/rodonaves.js. Ha um teste de consistencia
-// que compara os dois: scripts/test-consistencia.mjs
+// Precisa ficar IGUAL ao api/shipping/rodonaves.js. Teste: scripts/test-consistencia.mjs
+//
+// OBS: as faixas de CEP por municipio sao um mapeamento best-effort (prefixos dos
+// Correios). Conferir pontualmente; cada cidade e uma linha, facil de ajustar.
 
 import DIMENSOES from './_dimensoes.js';
 
-// Fator de cubagem do contrato RM Escadas (Rodonaves): 300 kg/m3 (oficial da tabela).
-// Usado so para o TETO (decidir se o item e grande demais para o frete fixo).
-export const CUBAGE_FACTOR_KG_M3 = 300;
-
-// Buffer de dias somado ao prazo de transporte (separacao, NF, coleta, fins de semana).
+export const CUBAGE_FACTOR_KG_M3 = 300;   // fator do contrato RM Escadas (so p/ o teto)
 export const DELIVERY_DAYS_BUFFER = 3;
-
-// Peso TAXADO (cubado) acima do qual o item nao recebe frete fixo: cota no WhatsApp.
-// Protege a loja de vender uma plataforma/escada gigante por R$ 30-50.
-export const TETO_PESO_KG = 80;
-
-// Valores fixos de frete (R$ inteiros).
-export const FRETE_SP = 30;      // interior de SP + Alto Tiete / Mogi das Cruzes
-export const FRETE_OUTROS = 50;  // demais estados atendidos pela Rodonaves
+export const TETO_PESO_KG = 80;           // acima disso: sem frete fixo -> WhatsApp
+export const ANEL_DAYS = 2;               // entregas locais (Grande SP / interior proximo)
+export const FRETE_SUL_SUDESTE = 50;      // demais estados proximos atendidos
 
 // ───────────────────────────────────────────────
-// ZONA GRATIS — SP Capital + Osasco + Guarulhos + ABC
-// (Alto Tiete e Mogi NAO entram: caem na faixa de SP que cobra.)
+// ZONA GRATIS — apenas a cidade de Sao Paulo (capital).
 // ───────────────────────────────────────────────
 export const GRATIS_DAYS = 2;
 export const ZONAS_GRATIS = [
   { nome: 'SP Capital',          startZip: '01000000', endZip: '05999999' },
-  { nome: 'Osasco e regiao',     startZip: '06000000', endZip: '06999999' },
-  { nome: 'Guarulhos e regiao',  startZip: '07000000', endZip: '07399999' },
   { nome: 'SP Capital (Z.Leste)',startZip: '08000000', endZip: '08499999' },
-  { nome: 'ABC Paulista',        startZip: '09000000', endZip: '09999999' },
 ];
 
-// SP estado inteiro (01xxx a 19xxx). O que nao for gratis aqui = R$ 30.
-export const SP_ESTADO = { startZip: '01000000', endZip: '19999999', days: 2 };
+// ───────────────────────────────────────────────
+// ANEIS DE DISTANCIA — preco fixo por cidade (faixa de CEP).
+// Ordem: a primeira faixa que casar vence (faixas nao se sobrepoem).
+// ───────────────────────────────────────────────
+export const ANEIS = [
+  // ===== R$ 30 — ate ~40 km (Grande SP) =====
+  { p: 30, nome: 'Osasco',                startZip: '06000000', endZip: '06299999' },
+  { p: 30, nome: 'Carapicuiba',           startZip: '06300000', endZip: '06399999' },
+  { p: 30, nome: 'Barueri',               startZip: '06400000', endZip: '06499999' },
+  { p: 30, nome: 'Santana de Parnaiba',   startZip: '06500000', endZip: '06549999' },
+  { p: 30, nome: 'Jandira',               startZip: '06600000', endZip: '06649999' },
+  { p: 30, nome: 'Itapevi',               startZip: '06650000', endZip: '06699999' },
+  { p: 30, nome: 'Cotia',                 startZip: '06700000', endZip: '06729999' },
+  { p: 30, nome: 'Taboao da Serra',       startZip: '06750000', endZip: '06799999' },
+  { p: 30, nome: 'Embu das Artes',        startZip: '06800000', endZip: '06849999' },
+  { p: 30, nome: 'Itapecerica da Serra',  startZip: '06850000', endZip: '06889999' },
+  { p: 30, nome: 'Embu-Guacu',            startZip: '06900000', endZip: '06919999' },
+  { p: 30, nome: 'Guarulhos',             startZip: '07000000', endZip: '07399999' },
+  { p: 30, nome: 'Aruja',                 startZip: '07400000', endZip: '07499999' },
+  { p: 30, nome: 'Mairipora',             startZip: '07600000', endZip: '07699999' },
+  { p: 30, nome: 'Caieiras',              startZip: '07700000', endZip: '07749999' },
+  { p: 30, nome: 'Cajamar',               startZip: '07750000', endZip: '07799999' },
+  { p: 30, nome: 'Franco da Rocha',       startZip: '07800000', endZip: '07859999' },
+  { p: 30, nome: 'Francisco Morato',      startZip: '07900000', endZip: '07939999' },
+  { p: 30, nome: 'Ferraz de Vasconcelos', startZip: '08500000', endZip: '08549999' },
+  { p: 30, nome: 'Poa',                   startZip: '08550000', endZip: '08569999' },
+  { p: 30, nome: 'Itaquaquecetuba',       startZip: '08570000', endZip: '08599999' },
+  { p: 30, nome: 'Suzano',                startZip: '08600000', endZip: '08699999' },
+  { p: 30, nome: 'Santo Andre',           startZip: '09000000', endZip: '09299999' },
+  { p: 30, nome: 'Maua',                  startZip: '09300000', endZip: '09399999' },
+  { p: 30, nome: 'Ribeirao Pires',        startZip: '09400000', endZip: '09449999' },
+  { p: 30, nome: 'Rio Grande da Serra',   startZip: '09450000', endZip: '09499999' },
+  { p: 30, nome: 'Sao Caetano do Sul',    startZip: '09500000', endZip: '09599999' },
+  { p: 30, nome: 'Sao Bernardo do Campo', startZip: '09600000', endZip: '09899999' },
+  { p: 30, nome: 'Diadema',               startZip: '09900000', endZip: '09999999' },
+  { p: 30, nome: 'Cubatao',               startZip: '11500000', endZip: '11599999' },
 
-// Estados com frete fixo R$ 50 = Sudeste (fora SP) + Sul, que a Rodonaves atende
-// de perto. Centro-Oeste, Norte e Nordeste NAO entram: frete sob consulta no
-// WhatsApp (custo real alto demais para um fixo baixo). Faixas em ...0000.
+  // ===== R$ 40 — 40 a 60 km =====
+  { p: 40, nome: 'Pirapora do Bom Jesus', startZip: '06550000', endZip: '06559999' },
+  { p: 40, nome: 'Sao Lourenco da Serra', startZip: '06890000', endZip: '06899999' },
+  { p: 40, nome: 'Santa Isabel',          startZip: '07500000', endZip: '07599999' },
+  { p: 40, nome: 'Mogi das Cruzes',       startZip: '08700000', endZip: '08899999' },
+  { p: 40, nome: 'Santos',                startZip: '11000000', endZip: '11099999' },
+  { p: 40, nome: 'Bertioga',              startZip: '11250000', endZip: '11259999' },
+  { p: 40, nome: 'Sao Vicente',           startZip: '11300000', endZip: '11399999' },
+  { p: 40, nome: 'Guaruja',               startZip: '11400000', endZip: '11499999' },
+  { p: 40, nome: 'Praia Grande',          startZip: '11700000', endZip: '11729999' },
+  { p: 40, nome: 'Jundiai',               startZip: '13200000', endZip: '13219999' },
+  { p: 40, nome: 'Varzea Paulista',       startZip: '13220000', endZip: '13229999' },
+  { p: 40, nome: 'Campo Limpo Paulista',  startZip: '13230000', endZip: '13239999' },
+  { p: 40, nome: 'Jarinu',                startZip: '13240000', endZip: '13249999' },
+  { p: 40, nome: 'Cabreuva',              startZip: '13315000', endZip: '13319999' },
+  { p: 40, nome: 'Atibaia',               startZip: '12940000', endZip: '12954999' },
+  { p: 40, nome: 'Nazare Paulista',       startZip: '12960000', endZip: '12969999' },
+  { p: 40, nome: 'Mairinque',             startZip: '18120000', endZip: '18129999' },
+  { p: 40, nome: 'Sao Roque',             startZip: '18130000', endZip: '18139999' },
+
+  // ===== R$ 49 — 60 a 90 km (borda do raio) =====
+  { p: 49, nome: 'Guararema/Biritiba/Salesopolis', startZip: '08900000', endZip: '08999999' },
+  { p: 49, nome: 'Juquitiba',             startZip: '06950000', endZip: '06959999' },
+  { p: 49, nome: 'Mongagua',              startZip: '11730000', endZip: '11739999' },
+  { p: 49, nome: 'Itanhaem',              startZip: '11740000', endZip: '11749999' },
+  { p: 49, nome: 'Peruibe',               startZip: '11750000', endZip: '11779999' },
+  { p: 49, nome: 'Sao Jose dos Campos',   startZip: '12200000', endZip: '12249999' },
+  { p: 49, nome: 'Jacarei',               startZip: '12300000', endZip: '12349999' },
+  { p: 49, nome: 'Igarata',               startZip: '12350000', endZip: '12359999' },
+  { p: 49, nome: 'Santa Branca',          startZip: '12380000', endZip: '12389999' },
+  { p: 49, nome: 'Braganca Paulista',     startZip: '12900000', endZip: '12929999' },
+  { p: 49, nome: 'Bom Jesus dos Perdoes', startZip: '12955000', endZip: '12959999' },
+  { p: 49, nome: 'Piracaia',              startZip: '12970000', endZip: '12979999' },
+  { p: 49, nome: 'Campinas',              startZip: '13000000', endZip: '13139999' },
+  { p: 49, nome: 'Itatiba',               startZip: '13250000', endZip: '13259999' },
+  { p: 49, nome: 'Valinhos',              startZip: '13270000', endZip: '13279999' },
+  { p: 49, nome: 'Vinhedo',               startZip: '13280000', endZip: '13289999' },
+  { p: 49, nome: 'Louveira',              startZip: '13290000', endZip: '13294999' },
+  { p: 49, nome: 'Itupeva',               startZip: '13295000', endZip: '13299999' },
+  { p: 49, nome: 'Itu',                   startZip: '13300000', endZip: '13314999' },
+  { p: 49, nome: 'Salto',                 startZip: '13320000', endZip: '13329999' },
+  { p: 49, nome: 'Sorocaba',              startZip: '18000000', endZip: '18109999' },
+  { p: 49, nome: 'Ibiuna',                startZip: '18150000', endZip: '18159999' },
+  { p: 49, nome: 'Piedade',               startZip: '18170000', endZip: '18179999' },
+];
+
+// ───────────────────────────────────────────────
+// Sudeste (fora SP) + Sul = R$ 50 (prazo em dias uteis). Faixas em ...0000.
+// Centro-Oeste, Norte e Nordeste NAO entram: frete sob consulta (WhatsApp).
+// ───────────────────────────────────────────────
 export const ESTADOS_R50 = [
   { uf: 'MG', startZip: '30000000', endZip: '39999999', days: 2 },
   { uf: 'RJ', startZip: '20000000', endZip: '28999999', days: 4 },
@@ -94,7 +167,7 @@ export function cotar(zip, chargeable) {
   if (!cep || cep.length !== 8) return { atende: false, motivo: 'cep_invalido' };
   if (!chargeable || chargeable <= 0) return { atende: false, motivo: 'peso_invalido' };
 
-  // 1) Zona gratis (vale ate para itens grandes — entrega propria/local da loja).
+  // 1) SP Capital = gratis (vale ate para itens grandes — entrega propria/local).
   if (isGratis(cep)) {
     return { atende: true, gratis: true, price: 0, days: GRATIS_DAYS + DELIVERY_DAYS_BUFFER, zona: 'gratis' };
   }
@@ -104,17 +177,18 @@ export function cotar(zip, chargeable) {
     return { atende: false, motivo: 'consultar_whatsapp' };
   }
 
-  // 3) Resto de SP (interior + Alto Tiete/Mogi) = R$ 30.
-  if (isZipInRange(cep, SP_ESTADO.startZip, SP_ESTADO.endZip)) {
-    return { atende: true, gratis: false, price: FRETE_SP, days: SP_ESTADO.days + DELIVERY_DAYS_BUFFER, zona: 'sp', uf: 'SP' };
+  // 3) Aneis de distancia (Grande SP + arredores) = R$ 30 / 40 / 49.
+  const anel = ANEIS.find((a) => isZipInRange(cep, a.startZip, a.endZip));
+  if (anel) {
+    return { atende: true, gratis: false, price: anel.p, days: ANEL_DAYS + DELIVERY_DAYS_BUFFER, zona: 'anel', cidade: anel.nome };
   }
 
   // 4) Sudeste (fora SP) + Sul = R$ 50.
   const est = ESTADOS_R50.find((e) => isZipInRange(cep, e.startZip, e.endZip));
   if (est) {
-    return { atende: true, gratis: false, price: FRETE_OUTROS, days: est.days + DELIVERY_DAYS_BUFFER, zona: 'br', uf: est.uf };
+    return { atende: true, gratis: false, price: FRETE_SUL_SUDESTE, days: est.days + DELIVERY_DAYS_BUFFER, zona: 'br', uf: est.uf };
   }
 
-  // 5) Centro-Oeste, Norte e Nordeste = frete sob consulta no WhatsApp.
+  // 5) Centro-Oeste, Norte, Nordeste e interior de SP distante = sob consulta (WhatsApp).
   return { atende: false, motivo: 'regiao_cotar' };
 }

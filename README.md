@@ -9,24 +9,32 @@ Rodando em: `https://escaseven-frete.vercel.app` (região `gru1`, São Paulo).
 
 ## A regra de negócio, em uma frase
 
-**Frete fixo por região (nov/2026):** Grande SP (Capital + Osasco + Guarulhos +
-ABC) é **grátis**; **Alto Tietê e Mogi das Cruzes cobram**. Resto de SP = **R$ 30**.
-Demais estados atendidos pela Rodonaves = **R$ 50**. Item grande demais (peso taxado
-acima do teto) ou região não atendida = **"fale no WhatsApp"**.
+**Frete fixo por anel de distância (nov/2026):** **SP Capital é grátis**. A partir dela,
+o frete cresce por anel de cidades: **Grande SP (~40 km) = R$ 30**, **40–60 km = R$ 40**,
+**60–90 km = R$ 49**. **Sudeste (fora SP) + Sul = R$ 50**. Tudo mais longe (Centro-Oeste,
+Norte, Nordeste, interior de SP distante) ou item grande demais = **"fale no WhatsApp"**.
 
-- **Grátis** (CEPs): SP Capital `01000-05999` e `08000-08499`; Osasco e região `06xxx`;
-  Guarulhos e região `07000-07399`; ABC Paulista `09xxx`.
-- **R$ 30**: qualquer outro CEP de SP (`01000-000`–`19999-999`) — inclui interior,
-  Alto Tietê (`07400-07999`, `08500-08999`) e Mogi das Cruzes.
+- **Grátis**: só a cidade de São Paulo — CEP `01000-05999` e `08000-08499` (zona leste).
+- **R$ 30** (Grande SP, ~40 km): Guarulhos, Osasco, Santo André, SBC, São Caetano, Diadema,
+  Mauá, Ribeirão Pires, Rio Grande da Serra, Suzano, Poá, Ferraz, Itaquaquecetuba, Arujá,
+  Carapicuíba, Barueri, Santana de Parnaíba, Jandira, Itapevi, Cotia, Embu, Taboão,
+  Itapecerica, Embu-Guaçu, Caieiras, Franco da Rocha, Francisco Morato, Mairiporã, Cajamar, Cubatão.
+- **R$ 40** (40–60 km): Mogi das Cruzes, Santa Isabel, Atibaia, Jundiaí, Várzea Paulista,
+  Campo Limpo Paulista, Jarinu, Cabreúva, São Roque, Mairinque, Pirapora, São Lourenço da
+  Serra, Santos, São Vicente, Praia Grande, Guarujá, Bertioga, Nazaré Paulista.
+- **R$ 49** (60–90 km): Itatiba, Louveira, Itupeva, Vinhedo, Valinhos, Bragança, Piracaia,
+  Bom Jesus dos Perdões, Ibiúna, Itu, Salto, Guararema, Biritiba Mirim, Igaratá, Jacareí,
+  Santa Branca, Salesópolis, Juquitiba, Mongaguá, Itanhaém, Campinas, Sorocaba, SJC, Piedade, Peruíbe.
 - **R$ 50**: Sudeste (fora SP) + Sul — MG, RJ, ES, PR, SC, RS.
-- **WhatsApp (frete sob consulta)**: peso taxado (cubado@300) acima de
-  **`TETO_PESO_KG`** (hoje 80 kg) — plataformas/escadas gigantes —, **ou**
-  Centro-Oeste, Norte e Nordeste (custo real alto demais para um fixo baixo).
+- **WhatsApp (sob consulta)**: peso taxado (cubado@300) acima de **`TETO_PESO_KG`**
+  (80 kg) — plataformas/escadas gigantes —, **ou** qualquer CEP fora das listas acima
+  (CO, Norte, Nordeste, interior de SP distante).
 
-Os valores, o teto e as faixas ficam no topo do `_engine.js`/`rodonaves.js` (constantes
-`FRETE_SP`, `FRETE_OUTROS`, `TETO_PESO_KG`, `ZONAS_GRATIS`, `ESTADOS_R50`). Para dar
-R$ 50 a mais um estado, é só adicioná-lo em `ESTADOS_R50`.
-Trocar é mudar o número **nos dois arquivos** (o teste de consistência garante que batem).
+As cidades, valores e o teto ficam no topo do `_engine.js`/`rodonaves.js` (`ANEIS`,
+`ZONAS_GRATIS`, `ESTADOS_R50`, `TETO_PESO_KG`). Cada cidade é uma linha `{ p, nome, startZip, endZip }`.
+Mexer é editar **nos dois arquivos** (o teste de consistência garante que batem).
+> As faixas de CEP por município são um mapeamento best-effort por prefixo dos Correios —
+> confira pontualmente e ajuste a linha da cidade se algum CEP cair no anel errado.
 
 ---
 
@@ -86,21 +94,22 @@ dá cubado 35,496 kg. O log de produção da Yampi mostrou exatamente `PESO TAXA
 
 ## Como o frete é calculado
 
-1. **CEP na zona grátis** (SP Capital / Osasco / Guarulhos / ABC)? → **grátis**,
-   acabou — vale até para itens grandes (entrega própria/local).
+1. **CEP é SP Capital** (`01000-05999` / `08000-08499`)? → **grátis**, acabou —
+   vale até para itens grandes (entrega própria/local).
 
 2. **Peso taxado** = maior valor entre o peso real e o cubado
    (cubado = altura × largura × comprimento em m³ × **300 kg/m³**, fator do contrato).
    Acima de `TETO_PESO_KG` (80 kg) → **"fale no WhatsApp"** (plataforma/escada gigante).
 
-3. **CEP de SP** (não grátis)? → **R$ 30**.
+3. **CEP cai num anel** (`ANEIS`, cidade a cidade)? → **R$ 30 / 40 / 49** conforme o anel.
 
 4. **Sudeste (fora SP) ou Sul** (MG, RJ, ES, PR, SC, RS)? → **R$ 50**.
 
-5. **Senão** (Centro-Oeste, Norte, Nordeste) → **"fale no WhatsApp"** (sob consulta).
+5. **Senão** (Centro-Oeste, Norte, Nordeste, interior de SP distante) → **"fale no
+   WhatsApp"** (sob consulta).
 
-> Modelo anterior (tabela RM Escadas por faixa de peso × distância, com multiplicador
-> 2,0x) foi substituído por este frete fixo por região em nov/2026. O cálculo por
+> Modelo anterior (tabela RM Escadas por faixa de peso × distância × 2,0x) foi
+> substituído por frete fixo por anel de distância em nov/2026. O cálculo por
 > tabela/cubagem continua sendo feito pós-pedido no n8n; aqui é só a vitrine de preço.
 
 ---
@@ -120,10 +129,13 @@ Rode sempre que mexer em `_engine.js` ou `rodonaves.js`.
 Teste rápido das rotas, depois do deploy:
 
 ```
-/api/shipping/rodonaves                                  → deve dizer "v7"
+/api/shipping/rodonaves                                  → deve dizer "v8"
 /api/shipping/calculadora?cep=01310100&sku=8US5V7PPR     → gratis: true  (SP Capital)
-/api/shipping/calculadora?cep=14026574&sku=8US5V7PPR     → price: 30     (interior SP)
+/api/shipping/calculadora?cep=07115000&sku=8US5V7PPR     → price: 30     (Guarulhos)
+/api/shipping/calculadora?cep=08740060&sku=8US5V7PPR     → price: 40     (Mogi)
+/api/shipping/calculadora?cep=13015000&sku=8US5V7PPR     → price: 49     (Campinas)
 /api/shipping/calculadora?cep=30140071&sku=8US5V7PPR     → price: 50     (MG)
+/api/shipping/calculadora?cep=14010000&sku=8US5V7PPR     → atende:false, motivo: regiao_cotar
 /api/shipping/calculadora?cep=13015000&sku=PLAT300L      → atende:false, motivo: consultar_whatsapp
 ```
 
@@ -140,9 +152,10 @@ logo abaixo de "Botões de compra".
 ⚠️ **O site está no ar e vendendo.** Mexa sempre numa cópia do tema, teste no
 preview (computador e celular), e só depois publique.
 
-Ao testar a calculadora, use CEPs de **três zonas**: Grande SP (01310-100 → grátis),
-interior de SP (14026-574 → R$ 30) e outro estado (30140-071 → R$ 50). Teste também um
-item grande (ex.: `PLAT300L`) num CEP pago → deve cair em "fale no WhatsApp".
+Ao testar a calculadora, use CEPs de vários anéis: Capital (01310-100 → grátis),
+Grande SP (07115-000 Guarulhos → R$ 30), 40–60 km (08740-060 Mogi → R$ 40), 60–90 km
+(13015-000 Campinas → R$ 49), outro estado (30140-071 MG → R$ 50) e um fora (14010-000
+Ribeirão → WhatsApp). Teste também um item grande (`PLAT300L`) num CEP pago → WhatsApp.
 
 ---
 
@@ -160,10 +173,10 @@ Centro-Oeste, Norte e Nordeste vão para o WhatsApp (frete sob consulta), porque
 custo real é alto demais para um fixo de R$ 50 mesmo em item leve. Só Sudeste+Sul
 têm o fixo. Para dar fixo a mais um estado, inclua-o em `ESTADOS_R50`.
 
-**3. Tabela duplicada.**
-`rodonaves.js` tem a própria cópia das tabelas em vez de importar do `_engine.js`.
-Foi de propósito: o v6 já estava testado e não quis mexer nele de novo. O
-`test-consistencia.mjs` é a rede de proteção. Quando for unificar, rode o teste.
+**3. Tabela de cidades duplicada.**
+`rodonaves.js` e `_engine.js` têm cópias idênticas de `ANEIS`/`ZONAS_GRATIS`/`ESTADOS_R50`.
+Ao editar uma cidade, edite **nas duas**. O `test-consistencia.mjs` compara os dois e
+quebra se divergirem — rode-o sempre depois de mexer.
 
 **4. TAF-7 com peso errado no Shopify.**
 SKU `TAFESCESC7DE` está cadastrado com **11 gramas** em vez de 11 kg. A calculadora
