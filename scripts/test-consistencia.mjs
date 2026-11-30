@@ -54,23 +54,45 @@ if (divergencias.length === 0) {
   process.exit(1);
 }
 
-// Regra de negocio: o Alto Tiete deve cobrar frete, enquanto a capital,
-// Grande SP fora da excecao e Guarulhos continuam gratis.
-const regraFrete = [
-  { cep: '01310100', gratis: true, nome: 'Sao Paulo' },
-  { cep: '07115000', gratis: true, nome: 'Guarulhos' },
-  { cep: '08740060', gratis: false, nome: 'Mogi das Cruzes' },
-  { cep: '08674000', gratis: false, nome: 'Suzano' },
-  { cep: '08550000', gratis: false, nome: 'Poa' },
-  { cep: '08570000', gratis: false, nome: 'Itaquaquecetuba' },
-  { cep: '10000000', gratis: false, nome: 'Interior de SP' },
-];
-
+// Modelo por anel de distancia + zona gratis + Sudeste/Sul R$50 + teto.
+// (8US5V7PPR ~53kg taxado, abaixo do teto de 80.)
 const testeSku = '8US5V7PPR';
-const testeDimensao = skuData(testeSku);
-const testePesoTaxado = chargeableWeight(testeDimensao);
-for (const caso of regraFrete) {
-  const resultado = cotar(caso.cep, testePesoTaxado);
-  assert.equal(resultado.gratis, caso.gratis, `${caso.nome} (${caso.cep})`);
+const testePesoTaxado = chargeableWeight(skuData(testeSku));
+
+const casos = [
+  { cep: '01310100', atende: true,  gratis: true,  price: 0,  nome: 'SP Capital gratis' },
+  { cep: '07115000', atende: true,  gratis: false, price: 30, nome: 'Guarulhos R$30' },
+  { cep: '06233030', atende: true,  gratis: false, price: 30, nome: 'Osasco R$30' },
+  { cep: '09560000', atende: true,  gratis: false, price: 30, nome: 'Sao Caetano/ABC R$30' },
+  { cep: '08674000', atende: true,  gratis: false, price: 30, nome: 'Suzano R$30' },
+  { cep: '08740060', atende: true,  gratis: false, price: 40, nome: 'Mogi das Cruzes R$40' },
+  { cep: '07500000', atende: true,  gratis: false, price: 40, nome: 'Santa Isabel R$40' },
+  { cep: '11075000', atende: true,  gratis: false, price: 40, nome: 'Santos R$40' },
+  { cep: '13010000', atende: true,  gratis: false, price: 49, nome: 'Campinas R$49' },
+  { cep: '12210000', atende: true,  gratis: false, price: 49, nome: 'Sao Jose dos Campos R$49' },
+  { cep: '18010000', atende: true,  gratis: false, price: 49, nome: 'Sorocaba R$49' },
+  { cep: '30140071', atende: true,  gratis: false, price: 50, nome: 'MG R$50' },
+  { cep: '90010150', atende: true,  gratis: false, price: 50, nome: 'RS R$50' },
+  { cep: '14010000', atende: false, nome: 'Interior SP distante (Ribeirao) -> WhatsApp' },
+  { cep: '74003010', atende: false, nome: 'GO -> WhatsApp' },
+  { cep: '69005000', atende: false, nome: 'AM -> WhatsApp' },
+  { cep: '40010000', atende: false, nome: 'BA Nordeste -> WhatsApp' },
+];
+for (const caso of casos) {
+  const r = cotar(caso.cep, testePesoTaxado);
+  assert.equal(r.atende, caso.atende, `${caso.nome} atende`);
+  if (caso.atende) {
+    assert.equal(r.gratis || false, caso.gratis, `${caso.nome} gratis`);
+    assert.equal(r.price, caso.price, `${caso.nome} price`);
+  } else {
+    assert.equal(r.motivo, 'regiao_cotar', `${caso.nome} motivo`);
+  }
 }
-console.log('REGRA ALTO TIETE: excecoes cobradas e demais casos esperados confirmados.');
+
+// Teto de peso: item grande fora da zona gratis -> WhatsApp; na capital -> gratis.
+const pesado = chargeableWeight(skuData('PLAT300L')); // ~295 kg taxado, acima do teto
+assert.equal(cotar('07115000', pesado).motivo, 'consultar_whatsapp', 'Item grande Guarulhos -> WhatsApp');
+assert.equal(cotar('30140071', pesado).motivo, 'consultar_whatsapp', 'Item grande MG -> WhatsApp');
+assert.equal(cotar('01310100', pesado).gratis, true, 'Item grande SP Capital -> gratis');
+
+console.log('MODELO ANEIS: SP Capital gratis, Grande SP 30/40/49, Sudeste+Sul 50, teto e resto no WhatsApp confirmados.');

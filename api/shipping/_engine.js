@@ -2,77 +2,133 @@
 // Motor de frete compartilhado (mesmas regras do checkout).
 // Prefixo _ faz a Vercel NAO tratar este arquivo como rota.
 //
-// Fonte da verdade das regras usadas pela calculadora da pagina do produto.
-// Precisa ficar igual ao api/shipping/rodonaves.js (v6). Ha um teste de
-// consistencia que compara os dois: scripts/test-consistencia.mjs
+// MODELO (nov/2026): FRETE FIXO POR ANEL DE DISTANCIA (Grande SP + arredores).
+//   - SP Capital = GRATIS.
+//   - Aneis de distancia a partir de SP (cidade a cidade, por faixa de CEP):
+//       ate ~40 km (Grande SP)      = R$ 30
+//       40 a 60 km                  = R$ 40
+//       60 a 90 km (borda do raio)  = R$ 49
+//   - Sudeste (fora SP) + Sul (MG, RJ, ES, PR, SC, RS) = R$ 50.
+//   - Item muito grande/pesado (peso taxado acima do teto) = cotar no WhatsApp.
+//   - Qualquer outro CEP (Centro-Oeste, Norte, Nordeste, interior de SP distante
+//     fora dos aneis) = cotar no WhatsApp.
+//
+// Precisa ficar IGUAL ao api/shipping/rodonaves.js. Teste: scripts/test-consistencia.mjs
+//
+// OBS: as faixas de CEP por municipio sao um mapeamento best-effort (prefixos dos
+// Correios). Conferir pontualmente; cada cidade e uma linha, facil de ajustar.
 
 import DIMENSOES from './_dimensoes.js';
 
-export const CUBAGE_FACTOR_KG_M3 = 200;
-export const FALLBACK_PRICE_MULTIPLIER = 2.0;
+export const CUBAGE_FACTOR_KG_M3 = 300;   // fator do contrato RM Escadas (so p/ o teto)
 export const DELIVERY_DAYS_BUFFER = 3;
+export const TETO_PESO_KG = 80;           // acima disso: sem frete fixo -> WhatsApp
+export const ANEL_DAYS = 2;               // entregas locais (Grande SP / interior proximo)
+export const FRETE_SUL_SUDESTE = 50;      // demais estados proximos atendidos
 
-// Capital + Regiao Metropolitana de SP = FRETE GRATIS
-export const GRANDE_SP = {
-  startZip: '01000000',
-  endZip:   '09999999',
-  gratis: true,
-  days: 2,
-};
-
-// O Alto Tiete fica dentro da faixa ampla da Grande SP, mas passa a ter
-// cobranca normal. Guarulhos permanece gratis por nao fazer parte da lista
-// classica de 10 municipios do Alto Tiete adotada nesta regra de negocio.
-export const ALTO_TIETE_EXCLUSOES = [
-  { name: 'Aruja', startZip: '07400000', endZip: '07499999' },
-  { name: 'Santa Isabel', startZip: '07500000', endZip: '07599999' },
-  { name: 'Ferraz de Vasconcelos', startZip: '08500000', endZip: '08549999' },
-  { name: 'Poa', startZip: '08550000', endZip: '08569999' },
-  { name: 'Itaquaquecetuba', startZip: '08570000', endZip: '08599999' },
-  { name: 'Suzano', startZip: '08600000', endZip: '08699999' },
-  { name: 'Mogi das Cruzes', startZip: '08700000', endZip: '08899999' },
-  { name: 'Guararema', startZip: '08900000', endZip: '08999999' },
-  { name: 'Biritiba Mirim', startZip: '08940000', endZip: '08940970' },
-  { name: 'Salesopolis', startZip: '08970000', endZip: '08970999' },
+// ───────────────────────────────────────────────
+// ZONA GRATIS — apenas a cidade de Sao Paulo (capital).
+// ───────────────────────────────────────────────
+export const GRATIS_DAYS = 2;
+export const ZONAS_GRATIS = [
+  { nome: 'SP Capital',          startZip: '01000000', endZip: '05999999' },
+  { nome: 'SP Capital (Z.Leste)',startZip: '08000000', endZip: '08499999' },
 ];
 
-export const FALLBACK_RULES = [
-  { uf: 'SP', startZip: '01000000', endZip: '19999999', days: 2,
-    weightPrices: [ { maxWeight: 10, price: 54.15 }, { maxWeight: 20, price: 71.16 }, { maxWeight: 40, price: 88.19 }, { maxWeight: 60, price: 113.74 }, { maxWeight: 100, price: 139.28 } ], perKgOver100: 1.8684 },
-  { uf: 'MG', startZip: '30000001', endZip: '39997999', days: 2,
-    weightPrices: [ { maxWeight: 10, price: 74.57 }, { maxWeight: 20, price: 105.22 }, { maxWeight: 40, price: 122.25 }, { maxWeight: 60, price: 147.79 }, { maxWeight: 100, price: 190.35 } ], perKgOver100: 2.2947 },
-  { uf: 'RJ', startZip: '20000001', endZip: '28999999', days: 4,
-    weightPrices: [ { maxWeight: 10, price: 74.57 }, { maxWeight: 20, price: 105.22 }, { maxWeight: 40, price: 122.25 }, { maxWeight: 60, price: 147.79 }, { maxWeight: 100, price: 190.35 } ], perKgOver100: 2.2947 },
-  { uf: 'ES', startZip: '29000001', endZip: '29999999', days: 5,
-    weightPrices: [ { maxWeight: 10, price: 130.76 }, { maxWeight: 20, price: 132.47 }, { maxWeight: 40, price: 156.30 }, { maxWeight: 60, price: 190.36 }, { maxWeight: 100, price: 224.40 } ], perKgOver100: 2.6709 },
-  { uf: 'PR', startZip: '80000001', endZip: '87999999', days: 2,
-    weightPrices: [ { maxWeight: 10, price: 74.57 }, { maxWeight: 20, price: 105.22 }, { maxWeight: 40, price: 122.25 }, { maxWeight: 60, price: 147.79 }, { maxWeight: 100, price: 190.35 } ], perKgOver100: 2.2947 },
-  { uf: 'SC', startZip: '88000001', endZip: '89999999', days: 3,
-    weightPrices: [ { maxWeight: 10, price: 74.57 }, { maxWeight: 20, price: 105.22 }, { maxWeight: 40, price: 122.25 }, { maxWeight: 60, price: 147.79 }, { maxWeight: 100, price: 190.35 } ], perKgOver100: 2.2947 },
-  { uf: 'RS', startZip: '90000001', endZip: '99999999', days: 3,
-    weightPrices: [ { maxWeight: 10, price: 130.76 }, { maxWeight: 20, price: 132.47 }, { maxWeight: 40, price: 156.30 }, { maxWeight: 60, price: 190.36 }, { maxWeight: 100, price: 224.40 } ], perKgOver100: 2.6709 },
-  { uf: 'DF', startZip: '70000001', endZip: '72799999', days: 4,
-    weightPrices: [ { maxWeight: 10, price: 130.76 }, { maxWeight: 20, price: 132.47 }, { maxWeight: 40, price: 156.30 }, { maxWeight: 60, price: 190.36 }, { maxWeight: 100, price: 224.40 } ], perKgOver100: 2.6709 },
-  { uf: 'GO', startZip: '72800001', endZip: '76759999', days: 3,
-    weightPrices: [ { maxWeight: 10, price: 130.76 }, { maxWeight: 20, price: 132.47 }, { maxWeight: 40, price: 156.30 }, { maxWeight: 60, price: 190.36 }, { maxWeight: 100, price: 224.40 } ], perKgOver100: 2.6709 },
-  { uf: 'MS', startZip: '79000001', endZip: '79999999', days: 3,
-    weightPrices: [ { maxWeight: 10, price: 130.76 }, { maxWeight: 20, price: 132.47 }, { maxWeight: 40, price: 156.30 }, { maxWeight: 60, price: 190.36 }, { maxWeight: 100, price: 224.40 } ], perKgOver100: 2.6709 },
-  { uf: 'MT', startZip: '78000001', endZip: '78899999', days: 4,
-    weightPrices: [ { maxWeight: 10, price: 147.79 }, { maxWeight: 20, price: 156.30 }, { maxWeight: 40, price: 190.36 }, { maxWeight: 60, price: 275.49 }, { maxWeight: 100, price: 284.00 } ], perKgOver100: 3.5737 },
-  { uf: 'TO', startZip: '77000000', endZip: '77999999', days: 6,
-    weightPrices: [ { maxWeight: 10, price: 147.79 }, { maxWeight: 20, price: 156.30 }, { maxWeight: 40, price: 190.36 }, { maxWeight: 60, price: 275.49 }, { maxWeight: 100, price: 284.00 } ], perKgOver100: 3.5737 },
-  { uf: 'RO', startZip: '76800001', endZip: '76999999', days: 8,
-    weightPrices: [ { maxWeight: 10, price: 164.82 }, { maxWeight: 20, price: 181.85 }, { maxWeight: 40, price: 224.40 }, { maxWeight: 60, price: 309.55 }, { maxWeight: 100, price: 343.59 } ], perKgOver100: 3.9123 },
-  { uf: 'PA', startZip: '66000001', endZip: '68899999', days: 9,
-    weightPrices: [ { maxWeight: 10, price: 164.82 }, { maxWeight: 20, price: 181.85 }, { maxWeight: 40, price: 224.40 }, { maxWeight: 60, price: 309.55 }, { maxWeight: 100, price: 343.59 } ], perKgOver100: 3.9123 },
-  { uf: 'AP', startZip: '68900001', endZip: '68999999', days: 13,
-    weightPrices: [ { maxWeight: 10, price: 173.33 }, { maxWeight: 20, price: 190.36 }, { maxWeight: 40, price: 241.43 }, { maxWeight: 60, price: 326.56 }, { maxWeight: 100, price: 377.65 } ], perKgOver100: 4.2509 },
-  { uf: 'AC', startZip: '69900001', endZip: '69999999', days: 11,
-    weightPrices: [ { maxWeight: 10, price: 173.33 }, { maxWeight: 20, price: 190.36 }, { maxWeight: 40, price: 241.43 }, { maxWeight: 60, price: 326.56 }, { maxWeight: 100, price: 377.65 } ], perKgOver100: 4.2509 },
-  { uf: 'RR', startZip: '69300001', endZip: '69399999', days: 22,
-    weightPrices: [ { maxWeight: 10, price: 173.33 }, { maxWeight: 20, price: 190.36 }, { maxWeight: 40, price: 241.43 }, { maxWeight: 60, price: 326.56 }, { maxWeight: 100, price: 377.65 } ], perKgOver100: 4.2509 },
-  { uf: 'AM', startZip: '69000001', endZip: '69899999', days: 11,
-    weightPrices: [ { maxWeight: 10, price: 173.33 }, { maxWeight: 20, price: 190.36 }, { maxWeight: 40, price: 241.43 }, { maxWeight: 60, price: 326.56 }, { maxWeight: 100, price: 377.65 } ], perKgOver100: 4.2509 },
+// ───────────────────────────────────────────────
+// ANEIS DE DISTANCIA — preco fixo por cidade (faixa de CEP).
+// Ordem: a primeira faixa que casar vence (faixas nao se sobrepoem).
+// ───────────────────────────────────────────────
+export const ANEIS = [
+  // ===== R$ 30 — ate ~40 km (Grande SP) =====
+  { p: 30, nome: 'Osasco',                startZip: '06000000', endZip: '06299999' },
+  { p: 30, nome: 'Carapicuiba',           startZip: '06300000', endZip: '06399999' },
+  { p: 30, nome: 'Barueri',               startZip: '06400000', endZip: '06499999' },
+  { p: 30, nome: 'Santana de Parnaiba',   startZip: '06500000', endZip: '06549999' },
+  { p: 30, nome: 'Jandira',               startZip: '06600000', endZip: '06649999' },
+  { p: 30, nome: 'Itapevi',               startZip: '06650000', endZip: '06699999' },
+  { p: 30, nome: 'Cotia',                 startZip: '06700000', endZip: '06729999' },
+  { p: 30, nome: 'Taboao da Serra',       startZip: '06750000', endZip: '06799999' },
+  { p: 30, nome: 'Embu das Artes',        startZip: '06800000', endZip: '06849999' },
+  { p: 30, nome: 'Itapecerica da Serra',  startZip: '06850000', endZip: '06889999' },
+  { p: 30, nome: 'Embu-Guacu',            startZip: '06900000', endZip: '06919999' },
+  { p: 30, nome: 'Guarulhos',             startZip: '07000000', endZip: '07399999' },
+  { p: 30, nome: 'Aruja',                 startZip: '07400000', endZip: '07499999' },
+  { p: 30, nome: 'Mairipora',             startZip: '07600000', endZip: '07699999' },
+  { p: 30, nome: 'Caieiras',              startZip: '07700000', endZip: '07749999' },
+  { p: 30, nome: 'Cajamar',               startZip: '07750000', endZip: '07799999' },
+  { p: 30, nome: 'Franco da Rocha',       startZip: '07800000', endZip: '07859999' },
+  { p: 30, nome: 'Francisco Morato',      startZip: '07900000', endZip: '07939999' },
+  { p: 30, nome: 'Ferraz de Vasconcelos', startZip: '08500000', endZip: '08549999' },
+  { p: 30, nome: 'Poa',                   startZip: '08550000', endZip: '08569999' },
+  { p: 30, nome: 'Itaquaquecetuba',       startZip: '08570000', endZip: '08599999' },
+  { p: 30, nome: 'Suzano',                startZip: '08600000', endZip: '08699999' },
+  { p: 30, nome: 'Santo Andre',           startZip: '09000000', endZip: '09299999' },
+  { p: 30, nome: 'Maua',                  startZip: '09300000', endZip: '09399999' },
+  { p: 30, nome: 'Ribeirao Pires',        startZip: '09400000', endZip: '09449999' },
+  { p: 30, nome: 'Rio Grande da Serra',   startZip: '09450000', endZip: '09499999' },
+  { p: 30, nome: 'Sao Caetano do Sul',    startZip: '09500000', endZip: '09599999' },
+  { p: 30, nome: 'Sao Bernardo do Campo', startZip: '09600000', endZip: '09899999' },
+  { p: 30, nome: 'Diadema',               startZip: '09900000', endZip: '09999999' },
+  { p: 30, nome: 'Cubatao',               startZip: '11500000', endZip: '11599999' },
+
+  // ===== R$ 40 — 40 a 60 km =====
+  { p: 40, nome: 'Pirapora do Bom Jesus', startZip: '06550000', endZip: '06559999' },
+  { p: 40, nome: 'Sao Lourenco da Serra', startZip: '06890000', endZip: '06899999' },
+  { p: 40, nome: 'Santa Isabel',          startZip: '07500000', endZip: '07599999' },
+  { p: 40, nome: 'Mogi das Cruzes',       startZip: '08700000', endZip: '08899999' },
+  { p: 40, nome: 'Santos',                startZip: '11000000', endZip: '11099999' },
+  { p: 40, nome: 'Bertioga',              startZip: '11250000', endZip: '11259999' },
+  { p: 40, nome: 'Sao Vicente',           startZip: '11300000', endZip: '11399999' },
+  { p: 40, nome: 'Guaruja',               startZip: '11400000', endZip: '11499999' },
+  { p: 40, nome: 'Praia Grande',          startZip: '11700000', endZip: '11729999' },
+  { p: 40, nome: 'Jundiai',               startZip: '13200000', endZip: '13219999' },
+  { p: 40, nome: 'Varzea Paulista',       startZip: '13220000', endZip: '13229999' },
+  { p: 40, nome: 'Campo Limpo Paulista',  startZip: '13230000', endZip: '13239999' },
+  { p: 40, nome: 'Jarinu',                startZip: '13240000', endZip: '13249999' },
+  { p: 40, nome: 'Cabreuva',              startZip: '13315000', endZip: '13319999' },
+  { p: 40, nome: 'Atibaia',               startZip: '12940000', endZip: '12954999' },
+  { p: 40, nome: 'Nazare Paulista',       startZip: '12960000', endZip: '12969999' },
+  { p: 40, nome: 'Mairinque',             startZip: '18120000', endZip: '18129999' },
+  { p: 40, nome: 'Sao Roque',             startZip: '18130000', endZip: '18139999' },
+
+  // ===== R$ 49 — 60 a 90 km (borda do raio) =====
+  { p: 49, nome: 'Guararema/Biritiba/Salesopolis', startZip: '08900000', endZip: '08999999' },
+  { p: 49, nome: 'Juquitiba',             startZip: '06950000', endZip: '06959999' },
+  { p: 49, nome: 'Mongagua',              startZip: '11730000', endZip: '11739999' },
+  { p: 49, nome: 'Itanhaem',              startZip: '11740000', endZip: '11749999' },
+  { p: 49, nome: 'Peruibe',               startZip: '11750000', endZip: '11779999' },
+  { p: 49, nome: 'Sao Jose dos Campos',   startZip: '12200000', endZip: '12249999' },
+  { p: 49, nome: 'Jacarei',               startZip: '12300000', endZip: '12349999' },
+  { p: 49, nome: 'Igarata',               startZip: '12350000', endZip: '12359999' },
+  { p: 49, nome: 'Santa Branca',          startZip: '12380000', endZip: '12389999' },
+  { p: 49, nome: 'Braganca Paulista',     startZip: '12900000', endZip: '12929999' },
+  { p: 49, nome: 'Bom Jesus dos Perdoes', startZip: '12955000', endZip: '12959999' },
+  { p: 49, nome: 'Piracaia',              startZip: '12970000', endZip: '12979999' },
+  { p: 49, nome: 'Campinas',              startZip: '13000000', endZip: '13139999' },
+  { p: 49, nome: 'Itatiba',               startZip: '13250000', endZip: '13259999' },
+  { p: 49, nome: 'Valinhos',              startZip: '13270000', endZip: '13279999' },
+  { p: 49, nome: 'Vinhedo',               startZip: '13280000', endZip: '13289999' },
+  { p: 49, nome: 'Louveira',              startZip: '13290000', endZip: '13294999' },
+  { p: 49, nome: 'Itupeva',               startZip: '13295000', endZip: '13299999' },
+  { p: 49, nome: 'Itu',                   startZip: '13300000', endZip: '13314999' },
+  { p: 49, nome: 'Salto',                 startZip: '13320000', endZip: '13329999' },
+  { p: 49, nome: 'Sorocaba',              startZip: '18000000', endZip: '18109999' },
+  { p: 49, nome: 'Ibiuna',                startZip: '18150000', endZip: '18159999' },
+  { p: 49, nome: 'Piedade',               startZip: '18170000', endZip: '18179999' },
+];
+
+// ───────────────────────────────────────────────
+// Sudeste (fora SP) + Sul = R$ 50 (prazo em dias uteis). Faixas em ...0000.
+// Centro-Oeste, Norte e Nordeste NAO entram: frete sob consulta (WhatsApp).
+// ───────────────────────────────────────────────
+export const ESTADOS_R50 = [
+  { uf: 'MG', startZip: '30000000', endZip: '39999999', days: 2 },
+  { uf: 'RJ', startZip: '20000000', endZip: '28999999', days: 4 },
+  { uf: 'ES', startZip: '29000000', endZip: '29999999', days: 5 },
+  { uf: 'PR', startZip: '80000000', endZip: '87999999', days: 2 },
+  { uf: 'SC', startZip: '88000000', endZip: '89999999', days: 3 },
+  { uf: 'RS', startZip: '90000000', endZip: '99999999', days: 3 },
 ];
 
 // =========================================================
@@ -85,16 +141,11 @@ export function isZipInRange(zip, startZip, endZip) {
   return v >= zipToNumber(startZip) && v <= zipToNumber(endZip);
 }
 
-export function isGrandeSpGratis(zip) {
-  if (!GRANDE_SP.gratis || !isZipInRange(zip, GRANDE_SP.startZip, GRANDE_SP.endZip)) {
-    return false;
-  }
-  return !ALTO_TIETE_EXCLUSOES.some((range) =>
-    isZipInRange(zip, range.startZip, range.endZip)
-  );
+export function isGratis(zip) {
+  return ZONAS_GRATIS.some((z) => isZipInRange(zip, z.startZip, z.endZip));
 }
 
-// Peso taxado de UMA unidade = max(peso real, peso cubado @200)
+// Peso taxado de UMA unidade = max(peso real, peso cubado @300).
 export function chargeableWeight({ weight = 0, height = 0, width = 0, length = 0 }) {
   const real = Number(weight) || 0;
   const cubed = ((Number(height) || 0) * (Number(width) || 0) * (Number(length) || 0) / 1_000_000) * CUBAGE_FACTOR_KG_M3;
@@ -109,51 +160,35 @@ export function skuData(sku) {
   return { weight: d.p, height: d.a, width: d.l, length: d.c };
 }
 
-export function priceForWeight(rule, w) {
-  const b = rule.weightPrices.find((i) => w <= i.maxWeight);
-  if (b) return b.price;
-  if (rule.perKgOver100) return rule.perKgOver100 * w;
-  return null;
-}
-
-export function ruleForZip(zip) {
-  return FALLBACK_RULES.find((r) => isZipInRange(zip, r.startZip, r.endZip)) || null;
-}
-
-// Ultimo recurso, identico ao do checkout: garante que a Rodonaves nunca
-// "suma" da tela. ATENCAO: hoje ele cota QUALQUER CEP do Brasil, inclusive
-// regioes que a Rodonaves nao atende saindo de SP (Nordeste). Esta aqui
-// somente para a calculadora nao contradizer o checkout.
-export const EMERGENCY_FALLBACK = {
-  uf: null, days: 15,
-  weightPrices: [ { maxWeight: 10, price: 173.33 }, { maxWeight: 20, price: 190.36 }, { maxWeight: 40, price: 241.43 }, { maxWeight: 60, price: 326.56 }, { maxWeight: 100, price: 377.65 } ],
-  perKgOver100: 4.2509,
-};
-
 // Resultado do frete para um CEP + peso taxado.
-// Espelha exatamente o api/shipping/rodonaves.js (v6): Grande SP gratis,
-// tabela regional, e emergency fallback no que sobrar.
+// Espelha exatamente o api/shipping/rodonaves.js.
 export function cotar(zip, chargeable) {
   const cep = onlyDigits(zip);
   if (!cep || cep.length !== 8) return { atende: false, motivo: 'cep_invalido' };
   if (!chargeable || chargeable <= 0) return { atende: false, motivo: 'peso_invalido' };
 
-  if (isGrandeSpGratis(cep)) {
-    return { atende: true, gratis: true, price: 0, days: GRANDE_SP.days + DELIVERY_DAYS_BUFFER, uf: 'SP' };
+  // 1) SP Capital = gratis (vale ate para itens grandes — entrega propria/local).
+  if (isGratis(cep)) {
+    return { atende: true, gratis: true, price: 0, days: GRATIS_DAYS + DELIVERY_DAYS_BUFFER, zona: 'gratis' };
   }
 
-  const rule = ruleForZip(cep);
-  const usada = rule || EMERGENCY_FALLBACK;
+  // 2) Item grande/pesado demais para o frete fixo -> WhatsApp.
+  if (chargeable > TETO_PESO_KG) {
+    return { atende: false, motivo: 'consultar_whatsapp' };
+  }
 
-  const base = priceForWeight(usada, chargeable);
-  if (base == null) return { atende: false, motivo: 'sem_faixa' };
+  // 3) Aneis de distancia (Grande SP + arredores) = R$ 30 / 40 / 49.
+  const anel = ANEIS.find((a) => isZipInRange(cep, a.startZip, a.endZip));
+  if (anel) {
+    return { atende: true, gratis: false, price: anel.p, days: ANEL_DAYS + DELIVERY_DAYS_BUFFER, zona: 'anel', cidade: anel.nome };
+  }
 
-  return {
-    atende: true,
-    gratis: false,
-    price: Number((base * FALLBACK_PRICE_MULTIPLIER).toFixed(2)),
-    days: usada.days + DELIVERY_DAYS_BUFFER,
-    uf: usada.uf,
-    emergencia: !rule,
-  };
+  // 4) Sudeste (fora SP) + Sul = R$ 50.
+  const est = ESTADOS_R50.find((e) => isZipInRange(cep, e.startZip, e.endZip));
+  if (est) {
+    return { atende: true, gratis: false, price: FRETE_SUL_SUDESTE, days: est.days + DELIVERY_DAYS_BUFFER, zona: 'br', uf: est.uf };
+  }
+
+  // 5) Centro-Oeste, Norte, Nordeste e interior de SP distante = sob consulta (WhatsApp).
+  return { atende: false, motivo: 'regiao_cotar' };
 }
