@@ -25,6 +25,17 @@ export const DELIVERY_DAYS_BUFFER = 3;
 export const TETO_PESO_KG = 80;           // acima disso: sem frete fixo -> WhatsApp
 export const ANEL_DAYS = 2;               // entregas locais (Grande SP / interior proximo)
 export const FRETE_SUL_SUDESTE = 50;      // demais estados proximos atendidos
+export const EXCECAO_DAYS = 15;           // excecoes pontuais via transportadora externa (prazo estimado)
+
+// ───────────────────────────────────────────────
+// EXCECOES PONTUAIS DE CEP — frete fixo manual (transportadora externa), fora das
+// regras gerais. Vence TUDO, inclusive o teto de peso. Casos avulsos combinados
+// por fora; REMOVER quando a venda for fechada. Manter IGUAL no rodonaves.js.
+// ───────────────────────────────────────────────
+export const EXCECOES_CEP = [
+  // Cliente RN (Beto, transportadora propria) — venda pontual. Remover apos a compra.
+  { nome: 'Cliente RN (Beto)', startZip: '59280187', endZip: '59280187', price: 350, days: EXCECAO_DAYS },
+];
 
 // ───────────────────────────────────────────────
 // ZONA GRATIS — apenas a cidade de Sao Paulo (capital).
@@ -166,6 +177,13 @@ export function cotar(zip, chargeable) {
   const cep = onlyDigits(zip);
   if (!cep || cep.length !== 8) return { atende: false, motivo: 'cep_invalido' };
   if (!chargeable || chargeable <= 0) return { atende: false, motivo: 'peso_invalido' };
+
+  // 0) Excecao pontual de CEP (frete manual via transportadora externa) — vence tudo,
+  //    inclusive o teto de peso. Remover quando a venda avulsa for fechada.
+  const exc = EXCECOES_CEP.find((e) => isZipInRange(cep, e.startZip, e.endZip));
+  if (exc) {
+    return { atende: true, gratis: false, price: exc.price, days: exc.days, zona: 'excecao', cidade: exc.nome };
+  }
 
   // 1) SP Capital = gratis (vale ate para itens grandes — entrega propria/local).
   if (isGratis(cep)) {

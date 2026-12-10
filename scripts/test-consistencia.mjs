@@ -20,7 +20,7 @@ const callCheckout = (zip, skus) => new Promise(res => {
 const CEPS = ['01310100','03402001','08740060','06233030','09560000','07115000',
               '13140605','14026574','17404242','11015100','22790620','30140071',
               '80010010','88010001','90010150','70040010','74003010','78575000',
-              '69900000','66010100','29010000','79002000'];
+              '69900000','66010100','29010000','79002000','59280187'];
 
 const SKUS = Object.keys(DIMS).slice(0, 40);
 let testes = 0, divergencias = [];
@@ -77,6 +77,7 @@ const casos = [
   { cep: '74003010', atende: false, nome: 'GO -> WhatsApp' },
   { cep: '69005000', atende: false, nome: 'AM -> WhatsApp' },
   { cep: '40010000', atende: false, nome: 'BA Nordeste -> WhatsApp' },
+  { cep: '59280187', atende: true,  gratis: false, price: 350, nome: 'Excecao CEP RN (Beto, transportadora externa) R$350' },
 ];
 for (const caso of casos) {
   const r = cotar(caso.cep, testePesoTaxado);
@@ -94,5 +95,6 @@ const pesado = chargeableWeight(skuData('PLAT300L')); // ~295 kg taxado, acima d
 assert.equal(cotar('07115000', pesado).motivo, 'consultar_whatsapp', 'Item grande Guarulhos -> WhatsApp');
 assert.equal(cotar('30140071', pesado).motivo, 'consultar_whatsapp', 'Item grande MG -> WhatsApp');
 assert.equal(cotar('01310100', pesado).gratis, true, 'Item grande SP Capital -> gratis');
+assert.equal(cotar('59280187', pesado).price, 350, 'Excecao CEP RN ignora o teto -> R$350');
 
 console.log('MODELO ANEIS: SP Capital gratis, Grande SP 30/40/49, Sudeste+Sul 50, teto e resto no WhatsApp confirmados.');
