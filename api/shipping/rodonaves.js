@@ -23,6 +23,13 @@ const ANEL_DAYS = 2;
 const FRETE_SUL_SUDESTE = 50;
 const NOME_FRETE = 'Frete Escaseven';
 const GRATIS_DAYS = 2;
+const EXCECAO_DAYS = 15;   // excecoes pontuais via transportadora externa (prazo estimado)
+
+// EXCECOES PONTUAIS DE CEP — frete fixo manual (transportadora externa). Vence TUDO,
+// inclusive o teto. REMOVER quando a venda for fechada. Manter IGUAL no _engine.js.
+const EXCECOES_CEP = [
+  { nome: 'Cliente RN (Beto)', startZip: '59280187', endZip: '59280187', price: 350, days: EXCECAO_DAYS },
+];
 
 const ZONAS_GRATIS = [
   { nome: 'SP Capital',           startZip: '01000000', endZip: '05999999' },
@@ -252,6 +259,15 @@ export default async function handler(req, res) {
     if (!totalWeight || totalWeight <= 0) {
       console.log('Peso inválido');
       return res.status(200).json({ quotes: [] });
+    }
+
+    // 0) Excecao pontual de CEP (frete manual via transportadora externa) — vence tudo,
+    //    inclusive o teto. Remover quando a venda avulsa for fechada.
+    const exc = EXCECOES_CEP.find((e) => isZipInRange(destinationZipCode, e.startZip, e.endZip));
+    if (exc) {
+      const q = buildYampiQuote({ price: exc.price, days: exc.days });
+      console.log('EXCECAO CEP:', exc.nome, q && { price: q.price, days: q.days });
+      return res.status(200).json({ quotes: q ? [q] : [] });
     }
 
     // 1) SP Capital = GRATIS (vale ate para itens grandes).
