@@ -4,7 +4,8 @@
 // MODELO (nov/2026):
 //   - SP Capital = GRATIS.
 //   - Aneis (cidade a cidade por faixa de CEP): ate ~40km R$30, 40-60km R$40, 60-90km R$49.
-//   - Sudeste (fora SP) + Sul = R$ 50.
+//   - Fora do estado de SP = WhatsApp (sem cotacao online). Preco fixo por estado
+//     desativado em dez/2026; para reativar um estado, inclua-o em ESTADOS_R50.
 //   - Item acima do teto de peso taxado = sem frete online (WhatsApp).
 //   - Qualquer outro CEP (CO/Norte/NE/interior SP distante) = sem frete online (WhatsApp).
 //
@@ -113,14 +114,9 @@ const ANEIS = [
   { p: 49, nome: 'Piedade',               startZip: '18170000', endZip: '18179999' },
 ];
 
-const ESTADOS_R50 = [
-  { uf: 'MG', startZip: '30000000', endZip: '39999999', days: 2 },
-  { uf: 'RJ', startZip: '20000000', endZip: '28999999', days: 4 },
-  { uf: 'ES', startZip: '29000000', endZip: '29999999', days: 5 },
-  { uf: 'PR', startZip: '80000000', endZip: '87999999', days: 2 },
-  { uf: 'SC', startZip: '88000000', endZip: '89999999', days: 3 },
-  { uf: 'RS', startZip: '90000000', endZip: '99999999', days: 3 },
-];
+// Frete fixo R$ 50 por estado: DESATIVADO em dez/2026 (so o estado de SP tem frete online).
+// Para reativar um estado, volte a linha dele aqui (ex.: { uf: 'MG', startZip: '30000000', endZip: '39999999', days: 2 }).
+const ESTADOS_R50 = [];
 
 // =========================
 // HELPERS
@@ -234,7 +230,7 @@ export default async function handler(req, res) {
   const startedAt = Date.now();
 
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, message: 'Frete Escaseven v8 (fixo por anel: SP Capital gratis, Grande SP 30/40/49, Sudeste+Sul 50, resto no WhatsApp)' });
+    return res.status(200).json({ ok: true, message: 'Frete Escaseven v8 (fixo por anel: SP Capital gratis, Grande SP 30/40/49, fora de SP e resto no WhatsApp)' });
   }
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -293,7 +289,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ quotes: q ? [q] : [] });
     }
 
-    // 4) Sudeste (fora SP) + Sul = R$ 50.
+    // 4) Estados com preco fixo (hoje nenhum: lista vazia).
     const est = ESTADOS_R50.find((e) => isZipInRange(destinationZipCode, e.startZip, e.endZip));
     if (est) {
       const q = buildYampiQuote({ price: FRETE_SUL_SUDESTE, days: est.days + DELIVERY_DAYS_BUFFER });

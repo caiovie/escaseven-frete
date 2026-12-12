@@ -54,7 +54,7 @@ if (divergencias.length === 0) {
   process.exit(1);
 }
 
-// Modelo por anel de distancia + zona gratis + Sudeste/Sul R$50 + teto.
+// Modelo por anel de distancia + zona gratis + teto; fora de SP -> WhatsApp.
 // (8US5V7PPR ~53kg taxado, abaixo do teto de 80.)
 const testeSku = '8US5V7PPR';
 const testePesoTaxado = chargeableWeight(skuData(testeSku));
@@ -71,8 +71,10 @@ const casos = [
   { cep: '13010000', atende: true,  gratis: false, price: 49, nome: 'Campinas R$49' },
   { cep: '12210000', atende: true,  gratis: false, price: 49, nome: 'Sao Jose dos Campos R$49' },
   { cep: '18010000', atende: true,  gratis: false, price: 49, nome: 'Sorocaba R$49' },
-  { cep: '30140071', atende: true,  gratis: false, price: 50, nome: 'MG R$50' },
-  { cep: '90010150', atende: true,  gratis: false, price: 50, nome: 'RS R$50' },
+  { cep: '30140071', atende: false, nome: 'MG -> WhatsApp' },
+  { cep: '20040020', atende: false, nome: 'RJ -> WhatsApp' },
+  { cep: '90010150', atende: false, nome: 'RS -> WhatsApp' },
+  { cep: '80010000', atende: false, nome: 'PR -> WhatsApp' },
   { cep: '14010000', atende: false, nome: 'Interior SP distante (Ribeirao) -> WhatsApp' },
   { cep: '74003010', atende: false, nome: 'GO -> WhatsApp' },
   { cep: '69005000', atende: false, nome: 'AM -> WhatsApp' },
@@ -97,4 +99,4 @@ assert.equal(cotar('30140071', pesado).motivo, 'consultar_whatsapp', 'Item grand
 assert.equal(cotar('01310100', pesado).gratis, true, 'Item grande SP Capital -> gratis');
 assert.equal(cotar('59280187', pesado).price, 350, 'Excecao CEP RN ignora o teto -> R$350');
 
-console.log('MODELO ANEIS: SP Capital gratis, Grande SP 30/40/49, Sudeste+Sul 50, teto e resto no WhatsApp confirmados.');
+console.log('MODELO ANEIS: SP Capital gratis, Grande SP 30/40/49, fora de SP no WhatsApp, teto e resto no WhatsApp confirmados.');
