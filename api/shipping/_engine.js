@@ -8,7 +8,8 @@
 //       ate ~40 km (Grande SP)      = R$ 30
 //       40 a 60 km                  = R$ 40
 //       60 a 90 km (borda do raio)  = R$ 49
-//   - Sudeste (fora SP) + Sul (MG, RJ, ES, PR, SC, RS) = R$ 50.
+//   - Fora do estado de SP = WhatsApp (frete sob consulta). Preco fixo por estado
+//     desativado em dez/2026; para reativar um estado, inclua-o em ESTADOS_R50.
 //   - Item muito grande/pesado (peso taxado acima do teto) = cotar no WhatsApp.
 //   - Qualquer outro CEP (Centro-Oeste, Norte, Nordeste, interior de SP distante
 //     fora dos aneis) = cotar no WhatsApp.
@@ -130,17 +131,11 @@ export const ANEIS = [
 ];
 
 // ───────────────────────────────────────────────
-// Sudeste (fora SP) + Sul = R$ 50 (prazo em dias uteis). Faixas em ...0000.
-// Centro-Oeste, Norte e Nordeste NAO entram: frete sob consulta (WhatsApp).
+// Frete fixo R$ 50 por estado (prazo em dias uteis). DESATIVADO em dez/2026: so o estado
+// de SP tem frete online; fora dele vai para o WhatsApp. Para reativar um estado, volte a
+// linha dele aqui (ex.: { uf: 'MG', startZip: '30000000', endZip: '39999999', days: 2 }).
 // ───────────────────────────────────────────────
-export const ESTADOS_R50 = [
-  { uf: 'MG', startZip: '30000000', endZip: '39999999', days: 2 },
-  { uf: 'RJ', startZip: '20000000', endZip: '28999999', days: 4 },
-  { uf: 'ES', startZip: '29000000', endZip: '29999999', days: 5 },
-  { uf: 'PR', startZip: '80000000', endZip: '87999999', days: 2 },
-  { uf: 'SC', startZip: '88000000', endZip: '89999999', days: 3 },
-  { uf: 'RS', startZip: '90000000', endZip: '99999999', days: 3 },
-];
+export const ESTADOS_R50 = [];
 
 // =========================================================
 // HELPERS
@@ -201,12 +196,12 @@ export function cotar(zip, chargeable) {
     return { atende: true, gratis: false, price: anel.p, days: ANEL_DAYS + DELIVERY_DAYS_BUFFER, zona: 'anel', cidade: anel.nome };
   }
 
-  // 4) Sudeste (fora SP) + Sul = R$ 50.
+  // 4) Estados com preco fixo (hoje nenhum: lista vazia).
   const est = ESTADOS_R50.find((e) => isZipInRange(cep, e.startZip, e.endZip));
   if (est) {
     return { atende: true, gratis: false, price: FRETE_SUL_SUDESTE, days: est.days + DELIVERY_DAYS_BUFFER, zona: 'br', uf: est.uf };
   }
 
-  // 5) Centro-Oeste, Norte, Nordeste e interior de SP distante = sob consulta (WhatsApp).
+  // 5) Tudo fora dos aneis/capital de SP (outros estados e interior de SP distante) = sob consulta (WhatsApp).
   return { atende: false, motivo: 'regiao_cotar' };
 }

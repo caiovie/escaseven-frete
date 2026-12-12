@@ -11,8 +11,8 @@ Rodando em: `https://escaseven-frete.vercel.app` (região `gru1`, São Paulo).
 
 **Frete fixo por anel de distância (nov/2026):** **SP Capital é grátis**. A partir dela,
 o frete cresce por anel de cidades: **Grande SP (~40 km) = R$ 30**, **40–60 km = R$ 40**,
-**60–90 km = R$ 49**. **Sudeste (fora SP) + Sul = R$ 50**. Tudo mais longe (Centro-Oeste,
-Norte, Nordeste, interior de SP distante) ou item grande demais = **"fale no WhatsApp"**.
+**60–90 km = R$ 49**. **Fora do estado de SP = "fale no WhatsApp"** (desde dez/2026; antes
+Sudeste+Sul tinha R$ 50 fixo). Interior de SP distante ou item grande demais também = **"fale no WhatsApp"**.
 
 - **Grátis**: só a cidade de São Paulo — CEP `01000-05999` e `08000-08499` (zona leste).
 - **R$ 30** (Grande SP, ~40 km): Guarulhos, Osasco, Santo André, SBC, São Caetano, Diadema,
@@ -25,7 +25,7 @@ Norte, Nordeste, interior de SP distante) ou item grande demais = **"fale no Wha
 - **R$ 49** (60–90 km): Itatiba, Louveira, Itupeva, Vinhedo, Valinhos, Bragança, Piracaia,
   Bom Jesus dos Perdões, Ibiúna, Itu, Salto, Guararema, Biritiba Mirim, Igaratá, Jacareí,
   Santa Branca, Salesópolis, Juquitiba, Mongaguá, Itanhaém, Campinas, Sorocaba, SJC, Piedade, Peruíbe.
-- **R$ 50**: Sudeste (fora SP) + Sul — MG, RJ, ES, PR, SC, RS.
+- **Outros estados**: sem frete online, vão para o WhatsApp. O R$ 50 fixo de MG, RJ, ES, PR, SC e RS foi desativado em dez/2026 (`ESTADOS_R50` está vazio; para reativar um estado, volte a linha dele nos dois arquivos).
 - **WhatsApp (sob consulta)**: peso taxado (cubado@300) acima de **`TETO_PESO_KG`**
   (80 kg) — plataformas/escadas gigantes —, **ou** qualquer CEP fora das listas acima
   (CO, Norte, Nordeste, interior de SP distante).
@@ -103,10 +103,7 @@ dá cubado 35,496 kg. O log de produção da Yampi mostrou exatamente `PESO TAXA
 
 3. **CEP cai num anel** (`ANEIS`, cidade a cidade)? → **R$ 30 / 40 / 49** conforme o anel.
 
-4. **Sudeste (fora SP) ou Sul** (MG, RJ, ES, PR, SC, RS)? → **R$ 50**.
-
-5. **Senão** (Centro-Oeste, Norte, Nordeste, interior de SP distante) → **"fale no
-   WhatsApp"** (sob consulta).
+4. **Senão** (outros estados, interior de SP distante) → **"fale no WhatsApp"** (sob consulta).
 
 > Modelo anterior (tabela RM Escadas por faixa de peso × distância × 2,0x) foi
 > substituído por frete fixo por anel de distância em nov/2026. O cálculo por
@@ -134,7 +131,7 @@ Teste rápido das rotas, depois do deploy:
 /api/shipping/calculadora?cep=07115000&sku=8US5V7PPR     → price: 30     (Guarulhos)
 /api/shipping/calculadora?cep=08740060&sku=8US5V7PPR     → price: 40     (Mogi)
 /api/shipping/calculadora?cep=13015000&sku=8US5V7PPR     → price: 49     (Campinas)
-/api/shipping/calculadora?cep=30140071&sku=8US5V7PPR     → price: 50     (MG)
+/api/shipping/calculadora?cep=30140071&sku=8US5V7PPR     → atende:false, motivo: regiao_cotar (MG)
 /api/shipping/calculadora?cep=14010000&sku=8US5V7PPR     → atende:false, motivo: regiao_cotar
 /api/shipping/calculadora?cep=13015000&sku=PLAT300L      → atende:false, motivo: consultar_whatsapp
 ```
@@ -154,7 +151,7 @@ preview (computador e celular), e só depois publique.
 
 Ao testar a calculadora, use CEPs de vários anéis: Capital (01310-100 → grátis),
 Grande SP (07115-000 Guarulhos → R$ 30), 40–60 km (08740-060 Mogi → R$ 40), 60–90 km
-(13015-000 Campinas → R$ 49), outro estado (30140-071 MG → R$ 50) e um fora (14010-000
+(13015-000 Campinas → R$ 49), outro estado (30140-071 MG → WhatsApp) e um fora (14010-000
 Ribeirão → WhatsApp). Teste também um item grande (`PLAT300L`) num CEP pago → WhatsApp.
 
 ---
@@ -168,10 +165,10 @@ No modelo flat, CEP fora da lista de estados atendidos responde
 **2. (Resolvido) Faixas de CEP agora começam em `...0000`.**
 Rio Branco (69900-000) e os primeiros CEPs de cada estado deixaram de escapar.
 
-**2b. (Resolvido) Estados distantes não têm mais fixo baixo.**
-Centro-Oeste, Norte e Nordeste vão para o WhatsApp (frete sob consulta), porque o
-custo real é alto demais para um fixo de R$ 50 mesmo em item leve. Só Sudeste+Sul
-têm o fixo. Para dar fixo a mais um estado, inclua-o em `ESTADOS_R50`.
+**2b. (Resolvido) Fora do estado de SP não há mais fixo.**
+Desde dez/2026 todo CEP fora de SP vai para o WhatsApp (frete sob consulta), porque o
+custo real é alto demais para um fixo de R$ 50 (era o caso de RJ, MG, ES, PR, SC e RS).
+Para dar fixo a um estado de novo, inclua-o em `ESTADOS_R50` nos dois arquivos.
 
 **3. Tabela de cidades duplicada.**
 `rodonaves.js` e `_engine.js` têm cópias idênticas de `ANEIS`/`ZONAS_GRATIS`/`ESTADOS_R50`.
