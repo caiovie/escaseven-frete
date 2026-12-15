@@ -286,4 +286,94 @@ export default {
   "Z5X4PDECM": { p: 6.1, a: 13.0, l: 48.0, c: 152.0 },
   "Z5ZE5K3SM": { p: 4.3, a: 9.0, l: 39.0, c: 212.0 },
   "Z8D3YZLY3": { p: 3.8, a: 9.0, l: 39.0, c: 188.0 },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // COBERTURA DE MEDIDAS — 67 SKUs ativos que estavam sem cadastro e caíam no
+  // "produto ainda não tem frete automático" (fallback WhatsApp) na página.
+  // Fonte: peso/comprimento do catálogo (escaseven.catalogo_specs) quando havia,
+  // e medidas de irmãos já validados da mesma família para altura/largura da caixa.
+  // Itens pesados/industriais (trepadeiras, plataformas grandes, extensíveis muito
+  // longos) têm medida realista que ultrapassa o teto de 80kg -> vão p/ WhatsApp
+  // de propósito (frete cotado). Linhas marcadas (est) são estimativa a confirmar.
+
+  // MOR doméstica alumínio (leve)
+  "005101": { p: 2.3, a: 14.0, l: 45.0, c: 85.0 },
+  "005102": { p: 2.7, a: 14.0, l: 45.0, c: 105.0 },
+  "005103": { p: 3.3, a: 14.0, l: 45.0, c: 128.0 },
+  "005104": { p: 3.8, a: 14.0, l: 45.0, c: 150.0 },
+  "005105": { p: 4.3, a: 14.0, l: 45.0, c: 172.0 },
+  "005106": { p: 5.0, a: 14.0, l: 45.0, c: 195.0 },
+  // MOR extensiva alumínio (c = comprimento fechado real do catálogo)
+  "005202": { p: 6.0, a: 15.0, l: 40.0, c: 190.0 },
+  "005203": { p: 7.7, a: 15.0, l: 40.0, c: 218.0 },
+  "005204": { p: 8.5, a: 15.0, l: 40.0, c: 246.0 },
+  "005205": { p: 9.5, a: 15.0, l: 40.0, c: 274.0 },
+  "005206": { p: 10.6, a: 15.0, l: 40.0, c: 302.0 },
+  "005207": { p: 11.5, a: 15.0, l: 40.0, c: 330.0 },
+  "005208": { p: 12.6, a: 15.0, l: 40.0, c: 358.0 },
+  "005209": { p: 13.5, a: 15.0, l: 40.0, c: 386.0 },
+  "005210": { p: 14.6, a: 15.0, l: 40.0, c: 414.0 },
+  "005211": { p: 16.7, a: 15.0, l: 40.0, c: 442.0 },
+  // Botafogo extensível (família ESC06xx; c = fechado real do catálogo)
+  "ESC0617": { p: 14.86, a: 14.0, l: 41.0, c: 408.0 },
+  "ESC0619": { p: 6.92, a: 14.0, l: 41.0, c: 185.0 },
+  "ESC0621": { p: 8.9, a: 14.0, l: 41.0, c: 240.0 },
+  "ESC0623": { p: 11.09, a: 14.0, l: 41.0, c: 296.0 },
+  // W.Bertolo Tesoura fibra TAFD (irmão TAFD5; c = altura do catálogo) (est larg/alt)
+  "TAFD6": { p: 9.0, a: 15.0, l: 47.0, c: 180.0 },
+  "TAFD7": { p: 11.0, a: 15.0, l: 50.0, c: 210.0 },
+  "TAFD8": { p: 13.0, a: 15.0, l: 53.0, c: 240.0 },
+  "TAFD9": { p: 14.5, a: 15.0, l: 56.0, c: 270.0 },
+  "TAFD10": { p: 16.5, a: 15.0, l: 59.0, c: 300.0 },
+  // W.Bertolo Tesoura Plataforma fibra TAFDP (irmão TAFP; c = altura do catálogo) (est)
+  "TAFDP4": { p: 5.5, a: 16.0, l: 44.0, c: 120.0 },
+  "TAFDP6": { p: 7.9, a: 16.0, l: 50.0, c: 180.0 },
+  "TAFDP7": { p: 9.0, a: 16.0, l: 53.0, c: 210.0 },
+  "TAFDP8": { p: 11.0, a: 16.0, l: 56.0, c: 240.0 },
+  // W.Bertolo Multifuncional TEAF — mesmo produto de "TEAF-xxxx" já cadastrado,
+  // só corrige o SKU sem hífen (skuData é match exato). Espelha os valores validados.
+  "TEAF6X10": { p: 12.0, a: 14.0, l: 41.0, c: 200.0 },
+  "TEAF7X12": { p: 14.0, a: 14.0, l: 41.0, c: 230.0 },
+  "TEAF8X14": { p: 15.0, a: 14.0, l: 41.0, c: 260.0 },
+  "TEAF9X16": { p: 17.0, a: 14.0, l: 41.0, c: 290.0 },
+  // W.Bertolo Plataforma Premium PAFP (irmão PAFP-150) (est)
+  "PAFP - 090": { p: 7.0, a: 12.0, l: 50.0, c: 150.0 },
+  "PAFP - 180": { p: 10.5, a: 12.0, l: 56.0, c: 290.0 },
+  // Plataforma Real 2m — preenche o buraco PLAT200L na série (a48 l54) -> WhatsApp (teto)
+  "PLAT200L": { p: 26.07, a: 48.0, l: 54.0, c: 280.0 },
+  // Escadas sem spec no catálogo (estimadas por família)
+  "AMEESCELI7DE": { p: 10.0, a: 13.0, l: 62.0, c: 200.0 },
+  "AJNABWBDQ": { p: 5.5, a: 9.0, l: 39.0, c: 265.0 },
+  "AJNIABBW": { p: 19.0, a: 15.0, l: 40.0, c: 460.0 },
+  "EAFV39": { p: 40.0, a: 15.0, l: 40.0, c: 720.0 },
+  "EXTREAESC16D": { p: 17.5, a: 11.0, l: 58.0, c: 483.0 },
+  "PINESCELI9D": { p: 8.3, a: 13.0, l: 60.0, c: 226.0 },
+  // Bancos de madeira plástica (peso ESTIMADO a confirmar)
+  "ANGRA150": { p: 18.0, a: 15.0, l: 40.0, c: 150.0 },
+  "BUZIOS150": { p: 22.0, a: 18.0, l: 45.0, c: 150.0 },
+  "BUZIOS50": { p: 9.0, a: 18.0, l: 45.0, c: 55.0 },
+  "PA150": { p: 20.0, a: 16.0, l: 42.0, c: 150.0 },
+  "TARITUBA": { p: 12.0, a: 35.0, l: 40.0, c: 100.0 },
+  // Acessórios/peças (caixa pequena ESTIMADA a confirmar)
+  "ABHWBFW": { p: 1.0, a: 10.0, l: 20.0, c: 25.0 },
+  "ADNCUYH": { p: 0.5, a: 10.0, l: 15.0, c: 20.0 },
+  "AJCUABCU": { p: 0.6, a: 8.0, l: 12.0, c: 15.0 },
+  "AJNAJBUB": { p: 1.0, a: 10.0, l: 15.0, c: 25.0 },
+  "CNT3EFVEF": { p: 1.0, a: 8.0, l: 20.0, c: 30.0 },
+  "JHVCTJB": { p: 0.3, a: 5.0, l: 15.0, c: 25.0 },
+  "JVYCUGYCU": { p: 1.0, a: 10.0, l: 20.0, c: 25.0 },
+  "JWBCHBXBW": { p: 1.0, a: 10.0, l: 20.0, c: 25.0 },
+  "SNIANIDFAF": { p: 1.5, a: 12.0, l: 25.0, c: 30.0 },
+  "SVJNJSNJ": { p: 0.1, a: 2.0, l: 15.0, c: 20.0 },
+  // Trepadeiras AGATA + patamar (industrial pesada; medida força WhatsApp) (est)
+  "AGT075": { p: 45.0, a: 60.0, l: 70.0, c: 120.0 },
+  "TREP003": { p: 60.0, a: 60.0, l: 70.0, c: 150.0 },
+  "TREP004": { p: 70.0, a: 60.0, l: 70.0, c: 180.0 },
+  "TREP 005": { p: 85.0, a: 65.0, l: 75.0, c: 210.0 },
+  "TREP 006": { p: 95.0, a: 65.0, l: 75.0, c: 240.0 },
+  "TREP007": { p: 105.0, a: 70.0, l: 80.0, c: 270.0 },
+  "TREP008": { p: 115.0, a: 70.0, l: 80.0, c: 300.0 },
+  "TREP009": { p: 130.0, a: 75.0, l: 85.0, c: 330.0 },
+  "TREP 011": { p: 160.0, a: 80.0, l: 90.0, c: 380.0 },
+  "TREP011": { p: 160.0, a: 80.0, l: 90.0, c: 380.0 },
 };
