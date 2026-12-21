@@ -71,6 +71,7 @@ const casos = [
   { cep: '06730000', atende: true,  gratis: false, price: 40, nome: 'Vargem Grande Paulista R$40' },
   { cep: '18147000', atende: true,  gratis: false, price: 40, nome: 'Aracariguama R$40' },
   { cep: '12935000', atende: true,  gratis: false, price: 49, nome: 'Vargem R$49' },
+  { cep: '13349326', atende: true,  gratis: false, price: 49, nome: 'Indaiatuba R$49' },
   { cep: '07500000', atende: true,  gratis: false, price: 40, nome: 'Santa Isabel R$40' },
   { cep: '11075000', atende: true,  gratis: false, price: 40, nome: 'Santos R$40' },
   { cep: '13010000', atende: true,  gratis: false, price: 49, nome: 'Campinas R$49' },

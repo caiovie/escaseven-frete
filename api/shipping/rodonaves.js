@@ -114,6 +114,7 @@ const ANEIS = [
   { p: 49, nome: 'Itupeva',               startZip: '13295000', endZip: '13299999' },
   { p: 49, nome: 'Itu',                   startZip: '13300000', endZip: '13314999' },
   { p: 49, nome: 'Salto',                 startZip: '13320000', endZip: '13329999' },
+  { p: 49, nome: 'Indaiatuba',            startZip: '13330000', endZip: '13349999' },
   { p: 49, nome: 'Sorocaba',              startZip: '18000000', endZip: '18109999' },
   { p: 49, nome: 'Ibiuna',                startZip: '18150000', endZip: '18159999' },
   { p: 49, nome: 'Piedade',               startZip: '18170000', endZip: '18179999' },
