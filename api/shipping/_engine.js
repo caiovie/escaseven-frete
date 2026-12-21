@@ -3,7 +3,7 @@
 // Prefixo _ faz a Vercel NAO tratar este arquivo como rota.
 //
 // MODELO (nov/2026): FRETE FIXO POR ANEL DE DISTANCIA (Grande SP + arredores).
-//   - SP Capital = GRATIS.
+//   - SP Capital = R$ 30 (era gratis ate dez/2026; continua aceitando item grande).
 //   - Aneis de distancia a partir de SP (cidade a cidade, por faixa de CEP):
 //       ate ~40 km (Grande SP)      = R$ 30
 //       40 a 60 km                  = R$ 40
@@ -42,6 +42,7 @@ export const EXCECOES_CEP = [
 // ZONA GRATIS — apenas a cidade de Sao Paulo (capital).
 // ───────────────────────────────────────────────
 export const GRATIS_DAYS = 2;
+export const PRECO_CAPITAL = 30;      // SP Capital: frete fixo (0 = gratis)
 export const ZONAS_GRATIS = [
   { nome: 'SP Capital',          startZip: '01000000', endZip: '05999999' },
   { nome: 'SP Capital (Z.Leste)',startZip: '08000000', endZip: '08499999' },
@@ -83,12 +84,12 @@ export const ANEIS = [
   { p: 30, nome: 'Sao Bernardo do Campo', startZip: '09600000', endZip: '09899999' },
   { p: 30, nome: 'Diadema',               startZip: '09900000', endZip: '09999999' },
   { p: 30, nome: 'Cubatao',               startZip: '11500000', endZip: '11599999' },
+  { p: 30, nome: 'Mogi das Cruzes',       startZip: '08700000', endZip: '08899999' },
 
   // ===== R$ 40 — 40 a 60 km =====
   { p: 40, nome: 'Pirapora do Bom Jesus', startZip: '06550000', endZip: '06559999' },
   { p: 40, nome: 'Sao Lourenco da Serra', startZip: '06890000', endZip: '06899999' },
   { p: 40, nome: 'Santa Isabel',          startZip: '07500000', endZip: '07599999' },
-  { p: 40, nome: 'Mogi das Cruzes',       startZip: '08700000', endZip: '08899999' },
   { p: 40, nome: 'Santos',                startZip: '11000000', endZip: '11249999' },
   { p: 40, nome: 'Bertioga',              startZip: '11250000', endZip: '11279999' },
   { p: 40, nome: 'Sao Vicente',           startZip: '11300000', endZip: '11399999' },
@@ -103,6 +104,8 @@ export const ANEIS = [
   { p: 40, nome: 'Nazare Paulista',       startZip: '12960000', endZip: '12969999' },
   { p: 40, nome: 'Mairinque',             startZip: '18120000', endZip: '18129999' },
   { p: 40, nome: 'Sao Roque',             startZip: '18130000', endZip: '18146999' },
+  { p: 40, nome: 'Vargem Grande Paulista', startZip: '06730000', endZip: '06749999' },
+  { p: 40, nome: 'Aracariguama',          startZip: '18147000', endZip: '18149999' },
 
   // ===== R$ 49 — 60 a 90 km (borda do raio) =====
   { p: 49, nome: 'Guararema/Biritiba/Salesopolis', startZip: '08900000', endZip: '08999999' },
@@ -128,6 +131,7 @@ export const ANEIS = [
   { p: 49, nome: 'Sorocaba',              startZip: '18000000', endZip: '18109999' },
   { p: 49, nome: 'Ibiuna',                startZip: '18150000', endZip: '18159999' },
   { p: 49, nome: 'Piedade',               startZip: '18170000', endZip: '18179999' },
+  { p: 49, nome: 'Vargem',                startZip: '12935000', endZip: '12939999' },
 ];
 
 // ───────────────────────────────────────────────
@@ -180,9 +184,9 @@ export function cotar(zip, chargeable) {
     return { atende: true, gratis: false, price: exc.price, days: exc.days, zona: 'excecao', cidade: exc.nome };
   }
 
-  // 1) SP Capital = gratis (vale ate para itens grandes — entrega propria/local).
+  // 1) SP Capital = PRECO_CAPITAL (vale ate para itens grandes — entrega propria/local).
   if (isGratis(cep)) {
-    return { atende: true, gratis: true, price: 0, days: GRATIS_DAYS + DELIVERY_DAYS_BUFFER, zona: 'gratis' };
+    return { atende: true, gratis: PRECO_CAPITAL === 0, price: PRECO_CAPITAL, days: GRATIS_DAYS + DELIVERY_DAYS_BUFFER, zona: 'capital', cidade: 'Sao Paulo' };
   }
 
   // 2) Item grande/pesado demais para o frete fixo -> WhatsApp.
