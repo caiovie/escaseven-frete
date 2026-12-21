@@ -2,7 +2,7 @@
 // v8: FRETE FIXO POR ANEL DE DISTANCIA (chamado pelo checkout da Yampi).
 //
 // MODELO (nov/2026):
-//   - SP Capital = GRATIS.
+//   - SP Capital = R$ 30 (era gratis ate dez/2026; continua aceitando item grande).
 //   - Aneis (cidade a cidade por faixa de CEP): ate ~40km R$30, 40-60km R$40, 60-90km R$49.
 //   - Fora do estado de SP = WhatsApp (sem cotacao online). Preco fixo por estado
 //     desativado em dez/2026; para reativar um estado, inclua-o em ESTADOS_R50.
@@ -24,6 +24,7 @@ const ANEL_DAYS = 2;
 const FRETE_SUL_SUDESTE = 50;
 const NOME_FRETE = 'Frete Escaseven';
 const GRATIS_DAYS = 2;
+const PRECO_CAPITAL = 30;      // SP Capital: frete fixo (0 = gratis). Igual ao _engine.js
 const EXCECAO_DAYS = 15;   // excecoes pontuais via transportadora externa (prazo estimado)
 
 // EXCECOES PONTUAIS DE CEP — frete fixo manual (transportadora externa). Vence TUDO,
@@ -69,11 +70,11 @@ const ANEIS = [
   { p: 30, nome: 'Sao Bernardo do Campo', startZip: '09600000', endZip: '09899999' },
   { p: 30, nome: 'Diadema',               startZip: '09900000', endZip: '09999999' },
   { p: 30, nome: 'Cubatao',               startZip: '11500000', endZip: '11599999' },
+  { p: 30, nome: 'Mogi das Cruzes',       startZip: '08700000', endZip: '08899999' },
   // R$ 40 — 40 a 60 km
   { p: 40, nome: 'Pirapora do Bom Jesus', startZip: '06550000', endZip: '06559999' },
   { p: 40, nome: 'Sao Lourenco da Serra', startZip: '06890000', endZip: '06899999' },
   { p: 40, nome: 'Santa Isabel',          startZip: '07500000', endZip: '07599999' },
-  { p: 40, nome: 'Mogi das Cruzes',       startZip: '08700000', endZip: '08899999' },
   { p: 40, nome: 'Santos',                startZip: '11000000', endZip: '11249999' },
   { p: 40, nome: 'Bertioga',              startZip: '11250000', endZip: '11279999' },
   { p: 40, nome: 'Sao Vicente',           startZip: '11300000', endZip: '11399999' },
@@ -88,6 +89,8 @@ const ANEIS = [
   { p: 40, nome: 'Nazare Paulista',       startZip: '12960000', endZip: '12969999' },
   { p: 40, nome: 'Mairinque',             startZip: '18120000', endZip: '18129999' },
   { p: 40, nome: 'Sao Roque',             startZip: '18130000', endZip: '18146999' },
+  { p: 40, nome: 'Vargem Grande Paulista', startZip: '06730000', endZip: '06749999' },
+  { p: 40, nome: 'Aracariguama',          startZip: '18147000', endZip: '18149999' },
   // R$ 49 — 60 a 90 km (borda do raio)
   { p: 49, nome: 'Guararema/Biritiba/Salesopolis', startZip: '08900000', endZip: '08999999' },
   { p: 49, nome: 'Juquitiba',             startZip: '06950000', endZip: '06959999' },
@@ -112,6 +115,7 @@ const ANEIS = [
   { p: 49, nome: 'Sorocaba',              startZip: '18000000', endZip: '18109999' },
   { p: 49, nome: 'Ibiuna',                startZip: '18150000', endZip: '18159999' },
   { p: 49, nome: 'Piedade',               startZip: '18170000', endZip: '18179999' },
+  { p: 49, nome: 'Vargem',                startZip: '12935000', endZip: '12939999' },
 ];
 
 // Frete fixo R$ 50 por estado: DESATIVADO em dez/2026 (so o estado de SP tem frete online).
@@ -230,7 +234,7 @@ export default async function handler(req, res) {
   const startedAt = Date.now();
 
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, message: 'Frete Escaseven v8 (fixo por anel: SP Capital gratis, Grande SP 30/40/49, fora de SP e resto no WhatsApp)' });
+    return res.status(200).json({ ok: true, message: 'Frete Escaseven v8 (fixo por anel: SP Capital e Grande SP 30, 40/49 ate 100km, fora de SP e resto no WhatsApp)' });
   }
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -266,11 +270,13 @@ export default async function handler(req, res) {
       return res.status(200).json({ quotes: q ? [q] : [] });
     }
 
-    // 1) SP Capital = GRATIS (vale ate para itens grandes).
+    // 1) SP Capital = PRECO_CAPITAL (vale ate para itens grandes).
     if (isGratis(destinationZipCode)) {
-      const freeQuote = buildFreeQuote({ days: GRATIS_DAYS + DELIVERY_DAYS_BUFFER });
+      const freeQuote = PRECO_CAPITAL === 0
+        ? buildFreeQuote({ days: GRATIS_DAYS + DELIVERY_DAYS_BUFFER })
+        : buildYampiQuote({ price: PRECO_CAPITAL, days: GRATIS_DAYS + DELIVERY_DAYS_BUFFER });
       if (freeQuote) {
-        console.log('FRETE GRATIS (SP Capital):', { days: freeQuote.days });
+        console.log('FRETE SP Capital:', { price: freeQuote.price, days: freeQuote.days });
         return res.status(200).json({ quotes: [freeQuote] });
       }
     }
