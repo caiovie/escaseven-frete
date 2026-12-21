@@ -3,7 +3,7 @@
 // Prefixo _ faz a Vercel NAO tratar este arquivo como rota.
 //
 // MODELO (nov/2026): FRETE FIXO POR ANEL DE DISTANCIA (Grande SP + arredores).
-//   - SP Capital = R$ 30 (era gratis ate dez/2026; continua aceitando item grande).
+//   - SP Capital = GRATIS (voltou em 21/12/2026; vale ate para item grande).
 //   - Aneis de distancia a partir de SP (cidade a cidade, por faixa de CEP):
 //       ate ~40 km (Grande SP)      = R$ 30
 //       40 a 60 km                  = R$ 40
@@ -42,7 +42,7 @@ export const EXCECOES_CEP = [
 // ZONA GRATIS — apenas a cidade de Sao Paulo (capital).
 // ───────────────────────────────────────────────
 export const GRATIS_DAYS = 2;
-export const PRECO_CAPITAL = 30;      // SP Capital: frete fixo (0 = gratis)
+export const PRECO_CAPITAL = 0;       // SP Capital: frete fixo (0 = gratis)
 export const ZONAS_GRATIS = [
   { nome: 'SP Capital',          startZip: '01000000', endZip: '05999999' },
   { nome: 'SP Capital (Z.Leste)',startZip: '08000000', endZip: '08499999' },
