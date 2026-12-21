@@ -62,7 +62,7 @@ const testeSku = '8US5V7PPR';
 const testePesoTaxado = chargeableWeight(skuData(testeSku));
 
 const casos = [
-  { cep: '01310100', atende: true,  gratis: false, price: 30, nome: 'SP Capital R$30' },
+  { cep: '01310100', atende: true,  gratis: true,  price: 0,  nome: 'SP Capital gratis' },
   { cep: '07115000', atende: true,  gratis: false, price: 30, nome: 'Guarulhos R$30' },
   { cep: '06233030', atende: true,  gratis: false, price: 30, nome: 'Osasco R$30' },
   { cep: '09560000', atende: true,  gratis: false, price: 30, nome: 'Sao Caetano/ABC R$30' },
@@ -98,11 +98,11 @@ for (const caso of casos) {
   }
 }
 
-// Teto de peso: item grande fora da capital -> WhatsApp; na capital -> R$30.
+// Teto de peso: item grande fora da capital -> WhatsApp; na capital -> gratis.
 const pesado = chargeableWeight(skuData('PLAT300L')); // ~295 kg taxado, acima do teto
 assert.equal(cotar('07115000', pesado).motivo, 'consultar_whatsapp', 'Item grande Guarulhos -> WhatsApp');
 assert.equal(cotar('30140071', pesado).motivo, 'consultar_whatsapp', 'Item grande MG -> WhatsApp');
-assert.equal(cotar('01310100', pesado).price, 30, 'Item grande SP Capital -> R$30 (entrega propria)');
+assert.equal(cotar('01310100', pesado).gratis, true, 'Item grande SP Capital -> gratis');
 assert.equal(cotar('59280187', pesado).price, 350, 'Excecao CEP RN ignora o teto -> R$350');
 
-console.log('MODELO ANEIS: SP Capital + Grande SP R$30, 40/49 ate 100 km, fora de SP no WhatsApp, teto e resto no WhatsApp confirmados.');
+console.log('MODELO ANEIS: SP Capital gratis, Grande SP R$30, 40/49 ate 100 km, fora de SP no WhatsApp, teto e resto no WhatsApp confirmados.');

@@ -2,7 +2,7 @@
 // v8: FRETE FIXO POR ANEL DE DISTANCIA (chamado pelo checkout da Yampi).
 //
 // MODELO (nov/2026):
-//   - SP Capital = R$ 30 (era gratis ate dez/2026; continua aceitando item grande).
+//   - SP Capital = GRATIS (voltou em 21/12/2026; vale ate para item grande).
 //   - Aneis (cidade a cidade por faixa de CEP): ate ~40km R$30, 40-60km R$40, 60-90km R$49.
 //   - Fora do estado de SP = WhatsApp (sem cotacao online). Preco fixo por estado
 //     desativado em dez/2026; para reativar um estado, inclua-o em ESTADOS_R50.
@@ -26,7 +26,7 @@ const ANEL_DAYS = 2;
 const FRETE_SUL_SUDESTE = 50;
 const NOME_FRETE = 'Frete Escaseven';
 const GRATIS_DAYS = 2;
-const PRECO_CAPITAL = 30;      // SP Capital: frete fixo (0 = gratis). Igual ao _engine.js
+const PRECO_CAPITAL = 0;       // SP Capital: frete fixo (0 = gratis). Igual ao _engine.js
 const EXCECAO_DAYS = 15;   // excecoes pontuais via transportadora externa (prazo estimado)
 
 // EXCECOES PONTUAIS DE CEP — frete fixo manual (transportadora externa). Vence TUDO,
@@ -237,7 +237,7 @@ export default async function handler(req, res) {
   const startedAt = Date.now();
 
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, message: 'Frete Escaseven v8 (fixo por anel: SP Capital e Grande SP 30, 40/49 ate 100km, fora de SP e resto no WhatsApp)' });
+    return res.status(200).json({ ok: true, message: 'Frete Escaseven v8 (fixo por anel: SP Capital gratis, Grande SP 30, 40/49 ate 100km, fora de SP e resto no WhatsApp)' });
   }
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
