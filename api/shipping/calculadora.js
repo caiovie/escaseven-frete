@@ -17,6 +17,7 @@
 //   { ok: true, atende: false, motivo: 'regiao_nao_atendida' }
 
 import { cotar, chargeableWeight, skuData, onlyDigits } from './_engine.js';
+import { registrarConsulta } from './_log.js';
 
 const ORIGENS_PERMITIDAS = [
   'https://escaseven.com.br',
@@ -43,13 +44,15 @@ function lerEntrada(req) {
       sku: u.searchParams.get('sku'),
       qtd: u.searchParams.get('qtd'),
       peso: u.searchParams.get('peso'),
+      evento: u.searchParams.get('evento'),
+      motivo: u.searchParams.get('motivo'),
     };
   }
   const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-  return { cep: b.cep, sku: b.sku, qtd: b.qtd, peso: b.peso };
+  return { cep: b.cep, sku: b.sku, qtd: b.qtd, peso: b.peso, evento: b.evento, motivo: b.motivo };
 }
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   aplicarCors(req, res);
 
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -58,11 +61,18 @@ export default function handler(req, res) {
   }
 
   try {
-    const { cep, sku, qtd, peso } = lerEntrada(req);
+    const { cep, sku, qtd, peso, evento, motivo } = lerEntrada(req);
     const cepLimpo = onlyDigits(cep);
     const quantidade = Math.max(1, Number(qtd) || 1);
 
+    // Clique no botao "Falar no WhatsApp" da pagina (so registra).
+    if (evento === 'whatsapp') {
+      await registrarConsulta({ origem: 'whatsapp_click', cep: cepLimpo, sku, quantidade, motivo: motivo || null });
+      return res.status(200).json({ ok: true });
+    }
+
     if (!cepLimpo || cepLimpo.length !== 8) {
+      if (cepLimpo) await registrarConsulta({ origem: 'calculadora', cep: cepLimpo, sku, quantidade, atende: false, motivo: 'cep_invalido' });
       return res.status(200).json({ ok: false, erro: 'cep_invalido' });
     }
 
@@ -77,12 +87,19 @@ export default function handler(req, res) {
     }
 
     if (!dados || !dados.weight) {
+      await registrarConsulta({ origem: 'calculadora', cep: cepLimpo, sku, quantidade, atende: false, motivo: 'produto_sem_medida' });
       return res.status(200).json({ ok: false, erro: 'produto_sem_medida', sku: sku || null });
     }
 
     const unitario = chargeableWeight(dados);
     const taxado = unitario * quantidade;
     const r = cotar(cepLimpo, taxado);
+
+    await registrarConsulta({
+      origem: 'calculadora', cep: cepLimpo, cidade: r.cidade || r.zona || null, sku, quantidade,
+      pesoTaxado: taxado, atende: !!r.atende, gratis: !!r.gratis, preco: r.atende ? r.price : null,
+      motivo: r.atende ? null : r.motivo,
+    });
 
     console.log('CALC:', { cep: cepLimpo, sku, qtd: quantidade, taxado: Number(taxado.toFixed(3)), origem, r });
 
@@ -98,6 +115,7 @@ export default function handler(req, res) {
     });
   } catch (e) {
     console.error('ERRO CALC:', e.message);
+    await registrarConsulta({ origem: 'calculadora', atende: false, motivo: 'falha_interna' });
     return res.status(200).json({ ok: false, erro: 'falha_interna' });
   }
 }

@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 // carrega o handler do checkout
 const src = fs.readFileSync(new URL('../api/shipping/rodonaves.js', import.meta.url), 'utf8')
   .replace("import crypto from 'crypto';", "import crypto from 'node:crypto';")
-  .replace('export default async function handler', 'export async function handler');
+  .replace('export default async function handler', 'export async function handler')
+  // imports relativos (./_engine.js, ./_log.js) apontam para a pasta real da API
+  .replaceAll("from './", `from '${new URL('../api/shipping/', import.meta.url).href}`);
 fs.writeFileSync('/tmp/_chk.mjs', src);
 const checkout = await import('/tmp/_chk.mjs');
 

@@ -12,6 +12,8 @@
 // Precisa ficar IGUAL ao api/shipping/_engine.js (teste: scripts/test-consistencia.mjs).
 // O nome exibido ao cliente e "Frete Escaseven".
 
+import { cotar } from './_engine.js';
+import { registrarConsulta } from './_log.js';
 import crypto from 'crypto';
 
 // =========================
@@ -243,6 +245,17 @@ export default async function handler(req, res) {
     }
 
     const { destinationZipCode, totalWeight, totalRealWeight, totalPackages } = getCartDataFromYampi(req.body);
+
+    // Registro p/ diagnostico (mesmo calculo do engine; teste de consistencia garante paridade).
+    {
+      const r = cotar(destinationZipCode, totalWeight);
+      const skus = (req.body?.skus || []).map((x) => x?.sku || x?.code || x?.id).filter(Boolean).join(',');
+      await registrarConsulta({
+        origem: 'checkout', cep: destinationZipCode, cidade: r.cidade || r.zona || null, sku: skus || null,
+        quantidade: totalPackages, pesoTaxado: totalWeight, atende: !!r.atende, gratis: !!r.gratis,
+        preco: r.atende ? r.price : null, motivo: r.atende ? null : r.motivo,
+      });
+    }
     console.log('CEP:', destinationZipCode);
     console.log('PESO REAL:', totalRealWeight);
     console.log('PESO TAXADO (cubado@300):', totalWeight);

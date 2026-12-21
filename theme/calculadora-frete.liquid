@@ -45,6 +45,8 @@
   <script type="application/json" data-es-frete-config>
     {
       "endpoint": "https://escaseven-frete.vercel.app/api/shipping/calculadora",
+      "whatsapp": "5511932269704",
+      "produto": {{ product.title | json }},
       "sku": {{ product.selected_or_first_available_variant.sku | json }},
       "variantes": {
         {%- for v in product.variants -%}
@@ -125,6 +127,12 @@
   .es-frete__valor--gratis { color: #2E9E5B; text-transform: uppercase; }
   .es-frete__msg { color: #6B7280; font-size: 14px; }
   .es-frete__msg--erro { color: #C0392B; }
+  .es-frete__wa {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
+    padding: 10px 16px; border-radius: 8px; background: #25D366; color: #fff !important;
+    font-weight: 600; font-size: 14px; text-decoration: none;
+  }
+  .es-frete__wa:hover { background: #1EBE5A; }
   @media (max-width: 480px) {
     .es-frete__btn { padding: 0 14px; }
   }
@@ -151,6 +159,28 @@
   }
   function erro(msg) {
     mostrar('<p class="es-frete__msg es-frete__msg--erro">' + msg + '</p>');
+  }
+
+  // Sem frete automatico: em vez de beco sem saida, botao direto p/ o WhatsApp da loja
+  // com produto + CEP preenchidos. O clique e registrado (evento=whatsapp) p/ diagnostico.
+  function whats(msg, motivo, cep) {
+    var cepFmt = cep ? cep.slice(0, 5) + '-' + cep.slice(5) : '';
+    var texto = 'Olá! Quero calcular o frete do produto "' + (cfg.produto || '') + '"' +
+      (skuAtual ? ' (cód. ' + skuAtual + ')' : '') + (cepFmt ? ' para o CEP ' + cepFmt : '') + '.';
+    var link = 'https://wa.me/' + cfg.whatsapp + '?text=' + encodeURIComponent(texto);
+    mostrar(
+      '<p class="es-frete__msg">' + msg + '</p>' +
+      '<a class="es-frete__wa" data-es-frete-wa href="' + link + '" target="_blank" rel="noopener">' +
+        'Calcular frete pelo WhatsApp</a>'
+    );
+    var a = resultado.querySelector('[data-es-frete-wa]');
+    a.addEventListener('click', function () {
+      try {
+        var u = cfg.endpoint + '?evento=whatsapp&cep=' + (cep || '') + '&sku=' +
+          encodeURIComponent(skuAtual || '') + '&motivo=' + encodeURIComponent(motivo || '');
+        if (navigator.sendBeacon) navigator.sendBeacon(u); else fetch(u, { keepalive: true });
+      } catch (e) {}
+    });
   }
 
   // máscara 00000-000
@@ -193,18 +223,22 @@
       .then(function (d) {
         if (!d.ok) {
           if (d.erro === 'produto_sem_medida') {
-            return erro('Este produto ainda não tem frete automático. Fale com a gente pelo WhatsApp que a gente calcula pra você.');
+            return whats('O frete deste produto é calculado na hora pela nossa equipe.', 'produto_sem_medida', cep);
           }
-          return erro('Não consegui calcular agora. Confira o CEP e tente de novo.');
+          if (d.erro === 'cep_invalido') {
+            campo.classList.add('is-erro');
+            return erro('CEP não encontrado. Confira os números e tente de novo.');
+          }
+          return whats('Não consegui calcular agora. Fale com a gente que calculamos pra você.', d.erro || 'erro', cep);
         }
         if (!d.atende) {
           if (d.motivo === 'consultar_whatsapp') {
-            return erro('Esse produto é grande e o frete é calculado sob medida. Fale com a gente pelo WhatsApp que calculamos pra você.');
+            return whats('Esse produto é grande e o frete é calculado sob medida.', 'consultar_whatsapp', cep);
           }
           if (d.motivo === 'regiao_cotar') {
-            return erro('Para a sua região o frete é calculado sob medida. Fale com a gente pelo WhatsApp que calculamos pra você.');
+            return whats('Entregamos na sua região! O frete é calculado sob medida.', 'regiao_cotar', cep);
           }
-          return erro('Não entregamos nesse CEP no momento. Fale com a gente pelo WhatsApp.');
+          return whats('Fale com a gente que verificamos a entrega no seu CEP.', d.motivo || 'nao_atende', cep);
         }
 
         var prazo = d.days + (d.days === 1 ? ' dia útil' : ' dias úteis');
@@ -229,7 +263,7 @@
         }
       })
       .catch(function () {
-        erro('Não consegui calcular agora. Tente novamente em instantes.');
+        whats('Não consegui calcular agora. Fale com a gente que calculamos pra você.', 'falha_rede', cep);
       })
       .then(function () {
         botao.disabled = false;
