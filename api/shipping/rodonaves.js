@@ -12,6 +12,8 @@
 // Precisa ficar IGUAL ao api/shipping/_engine.js (teste: scripts/test-consistencia.mjs).
 // O nome exibido ao cliente e "Frete Escaseven".
 
+import { cotar } from './_engine.js';
+import { registrarConsulta } from './_log.js';
 import crypto from 'crypto';
 
 // =========================
@@ -112,6 +114,7 @@ const ANEIS = [
   { p: 49, nome: 'Itupeva',               startZip: '13295000', endZip: '13299999' },
   { p: 49, nome: 'Itu',                   startZip: '13300000', endZip: '13314999' },
   { p: 49, nome: 'Salto',                 startZip: '13320000', endZip: '13329999' },
+  { p: 49, nome: 'Indaiatuba',            startZip: '13330000', endZip: '13349999' },
   { p: 49, nome: 'Sorocaba',              startZip: '18000000', endZip: '18109999' },
   { p: 49, nome: 'Ibiuna',                startZip: '18150000', endZip: '18159999' },
   { p: 49, nome: 'Piedade',               startZip: '18170000', endZip: '18179999' },
@@ -247,6 +250,17 @@ export default async function handler(req, res) {
     }
 
     const { destinationZipCode, totalWeight, totalRealWeight, totalPackages } = getCartDataFromYampi(req.body);
+
+    // Registro p/ diagnostico (mesmo calculo do engine; teste de consistencia garante paridade).
+    {
+      const r = cotar(destinationZipCode, totalWeight);
+      const skus = (req.body?.skus || []).map((x) => x?.sku || x?.code || x?.id).filter(Boolean).join(',');
+      await registrarConsulta({
+        origem: 'checkout', cep: destinationZipCode, cidade: r.cidade || r.zona || null, sku: skus || null,
+        quantidade: totalPackages, pesoTaxado: totalWeight, atende: !!r.atende, gratis: !!r.gratis,
+        preco: r.atende ? r.price : null, motivo: r.atende ? null : r.motivo,
+      });
+    }
     console.log('CEP:', destinationZipCode);
     console.log('PESO REAL:', totalRealWeight);
     console.log('PESO TAXADO (cubado@300):', totalWeight);

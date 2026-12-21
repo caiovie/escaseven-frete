@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 // carrega o handler do checkout
 const src = fs.readFileSync(new URL('../api/shipping/rodonaves.js', import.meta.url), 'utf8')
   .replace("import crypto from 'crypto';", "import crypto from 'node:crypto';")
-  .replace('export default async function handler', 'export async function handler');
+  .replace('export default async function handler', 'export async function handler')
+  // imports relativos (./_engine.js, ./_log.js) apontam para a pasta real da API
+  .replaceAll("from './", `from '${new URL('../api/shipping/', import.meta.url).href}`);
 fs.writeFileSync('/tmp/_chk.mjs', src);
 const checkout = await import('/tmp/_chk.mjs');
 
@@ -69,6 +71,7 @@ const casos = [
   { cep: '06730000', atende: true,  gratis: false, price: 40, nome: 'Vargem Grande Paulista R$40' },
   { cep: '18147000', atende: true,  gratis: false, price: 40, nome: 'Aracariguama R$40' },
   { cep: '12935000', atende: true,  gratis: false, price: 49, nome: 'Vargem R$49' },
+  { cep: '13349326', atende: true,  gratis: false, price: 49, nome: 'Indaiatuba R$49' },
   { cep: '07500000', atende: true,  gratis: false, price: 40, nome: 'Santa Isabel R$40' },
   { cep: '11075000', atende: true,  gratis: false, price: 40, nome: 'Santos R$40' },
   { cep: '13010000', atende: true,  gratis: false, price: 49, nome: 'Campinas R$49' },
