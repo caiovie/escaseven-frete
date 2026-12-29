@@ -86,6 +86,7 @@ const casos = [
   { cep: '69005000', atende: false, nome: 'AM -> WhatsApp' },
   { cep: '40010000', atende: false, nome: 'BA Nordeste -> WhatsApp' },
   { cep: '59280187', atende: true,  gratis: false, price: 350, nome: 'Excecao CEP RN (Beto, transportadora externa) R$350' },
+  { cep: '39400114', atende: true,  gratis: false, price: 180, nome: 'Excecao CEP Montes Claros-MG R$180' },
 ];
 for (const caso of casos) {
   const r = cotar(caso.cep, testePesoTaxado);
