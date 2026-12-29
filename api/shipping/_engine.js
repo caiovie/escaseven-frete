@@ -36,6 +36,8 @@ export const EXCECAO_DAYS = 15;           // excecoes pontuais via transportador
 export const EXCECOES_CEP = [
   // Cliente RN (Beto, transportadora propria) — venda pontual. Remover apos a compra.
   { nome: 'Cliente RN (Beto)', startZip: '59280187', endZip: '59280187', price: 350, days: EXCECAO_DAYS },
+  // Montes Claros-MG (Centro) — venda pontual R$180. Remover apos a compra.
+  { nome: 'Cliente Montes Claros-MG', startZip: '39400114', endZip: '39400114', price: 180, days: EXCECAO_DAYS },
 ];
 
 // ───────────────────────────────────────────────
